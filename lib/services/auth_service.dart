@@ -1,8 +1,10 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:math';
 
+import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
+import 'package:shineon_car_wash/services/session_store.dart';
 
 enum AuthErrorCode {
   duplicateEmail,
@@ -10,6 +12,7 @@ enum AuthErrorCode {
   invalidCredentials,
   weakPassword,
   invalidInput,
+  accountNotFound,
 }
 
 class AuthException implements Exception {
@@ -40,6 +43,16 @@ abstract class AuthBackend {
     required String userId,
     required WashBooking booking,
   });
+
+  /// Restores a previously authenticated user by id (for "remember me" sessions).
+  Future<CustomerAccount?> getAccountById(String userId);
+
+  /// Resets a password after verifying account ownership details.
+  Future<void> resetPassword({
+    required String email,
+    required String phone,
+    required String newPassword,
+  });
 }
 
 /// Secure local authentication backend using per-user salted password hashes
@@ -48,6 +61,13 @@ abstract class AuthBackend {
 /// Replace or wrap with an HTTP/Firebase/Supabase [AuthBackend] implementation
 /// when connecting to a remote server.
 class LocalAuthBackend implements AuthBackend {
+  LocalAuthBackend({SessionStore? store})
+      // ignore: prefer_initializing_formals
+      : _store = store {
+    _restoreFromStore();
+  }
+
+  final SessionStore? _store;
   final Map<String, _StoredUser> _usersById = {};
   final Map<String, String> _idByEmail = {};
   final Map<String, String> _idByPhone = {};
@@ -125,6 +145,7 @@ class LocalAuthBackend implements AuthBackend {
     );
     _idByEmail[cleanEmail] = userId;
     _idByPhone[cleanPhone] = userId;
+    await _persistState();
 
     return account;
   }
@@ -158,6 +179,56 @@ class LocalAuthBackend implements AuthBackend {
   }
 
   @override
+  Future<CustomerAccount?> getAccountById(String userId) async {
+    await Future<void>.value();
+    return _usersById[userId]?.account;
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String phone,
+    required String newPassword,
+  }) async {
+    await Future<void>.value();
+
+    final cleanEmail = normalizeEmail(email);
+    final cleanPhone = normalizePhone(phone);
+    final userId = _idByEmail[cleanEmail];
+    if (userId == null) {
+      throw const AuthException(
+        AuthErrorCode.accountNotFound,
+        'We could not find an account matching those details.',
+      );
+    }
+
+    final stored = _usersById[userId]!;
+    final storedPhone = normalizePhone(stored.account.phone);
+    if (storedPhone != cleanPhone) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'The details provided do not match our records.',
+      );
+    }
+
+    if (!_isStrongPassword(newPassword)) {
+      throw const AuthException(
+        AuthErrorCode.weakPassword,
+        'Password must be at least 8 characters and include both a letter and a number.',
+      );
+    }
+
+    final newSalt = _generateSalt();
+    final newHash = _hashPassword(newPassword, newSalt);
+    _usersById[userId] = _StoredUser(
+      account: stored.account,
+      salt: newSalt,
+      passwordHash: newHash,
+    );
+    await _persistState();
+  }
+
+  @override
   Future<CustomerAccount> addBooking({
     required String userId,
     required WashBooking booking,
@@ -177,6 +248,7 @@ class LocalAuthBackend implements AuthBackend {
       salt: stored.salt,
       passwordHash: stored.passwordHash,
     );
+    await _persistState();
     return updatedAccount;
   }
 
@@ -209,6 +281,37 @@ class LocalAuthBackend implements AuthBackend {
     }
     return diff == 0;
   }
+
+  void _restoreFromStore() {
+    final raw = _store?.authStateJson;
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return;
+      final users = decoded['users'];
+      if (users is! List) return;
+      for (final item in users) {
+        if (item is! Map<String, dynamic>) continue;
+        final stored = _StoredUser.fromJson(item);
+        if (stored == null) continue;
+        _usersById[stored.account.id] = stored;
+        _idByEmail[normalizeEmail(stored.account.email)] = stored.account.id;
+        _idByPhone[normalizePhone(stored.account.phone)] = stored.account.id;
+      }
+      _counter = _usersById.length;
+    } catch (_) {
+      // Ignore corrupted local state and start fresh.
+    }
+  }
+
+  Future<void> _persistState() async {
+    final store = _store;
+    if (store == null) return;
+    final payload = <String, dynamic>{
+      'users': _usersById.values.map((u) => u.toJson()).toList(),
+    };
+    await store.saveAuthState(jsonEncode(payload));
+  }
 }
 
 class _StoredUser {
@@ -221,6 +324,96 @@ class _StoredUser {
   final CustomerAccount account;
   final String salt;
   final String passwordHash;
+
+  Map<String, dynamic> toJson() => {
+        'salt': salt,
+        'passwordHash': passwordHash,
+        'account': {
+          'id': account.id,
+          'name': account.name,
+          'email': account.email,
+          'phone': account.phone,
+          'createdAt': account.createdAt.toIso8601String(),
+          'bookings': account.bookings
+              .map(
+                (b) => {
+                  'confirmationCode': b.confirmationCode,
+                  'date': b.date.toIso8601String(),
+                  'timeSlot': b.timeSlot,
+                  'vehicle': b.vehicle,
+                  'service': {
+                    'id': b.service.id,
+                    'name': b.service.name,
+                    'description': b.service.description,
+                    'price': b.service.price,
+                    'durationMinutes': b.service.durationMinutes,
+                  },
+                },
+              )
+              .toList(),
+          'vehicles': account.vehicles,
+          'preferredLocation': account.preferredLocation,
+        },
+      };
+
+  static _StoredUser? fromJson(Map<String, dynamic> json) {
+    final accountJson = json['account'];
+    if (accountJson is! Map<String, dynamic>) return null;
+    final salt = json['salt'];
+    final passwordHash = json['passwordHash'];
+    if (salt is! String || passwordHash is! String) return null;
+
+    final bookingsRaw = accountJson['bookings'];
+    final bookings = <WashBooking>[];
+    if (bookingsRaw is List) {
+      for (final b in bookingsRaw) {
+        if (b is! Map<String, dynamic>) continue;
+        final date = DateTime.tryParse(b['date'] as String? ?? '');
+        final serviceJson = b['service'];
+        if (date == null || serviceJson is! Map<String, dynamic>) continue;
+        bookings.add(
+          WashBooking(
+            confirmationCode: b['confirmationCode'] as String? ?? '',
+            date: date,
+            timeSlot: b['timeSlot'] as String? ?? '',
+            vehicle: b['vehicle'] as String? ?? '',
+            service: CarWashService(
+              id: serviceJson['id'] as String? ?? '',
+              name: serviceJson['name'] as String? ?? '',
+              description: serviceJson['description'] as String? ?? '',
+              price: (serviceJson['price'] as num?)?.toInt() ?? 0,
+              durationMinutes:
+                  (serviceJson['durationMinutes'] as num?)?.toInt() ?? 0,
+            ),
+          ),
+        );
+      }
+    }
+
+    final vehiclesRaw = accountJson['vehicles'];
+    final vehicles = vehiclesRaw is List
+        ? vehiclesRaw.whereType<String>().toList()
+        : const <String>[];
+
+    final createdAt =
+        DateTime.tryParse(accountJson['createdAt'] as String? ?? '') ??
+            DateTime.now();
+
+    return _StoredUser(
+      salt: salt,
+      passwordHash: passwordHash,
+      account: CustomerAccount(
+        id: accountJson['id'] as String? ?? '',
+        name: accountJson['name'] as String? ?? '',
+        email: accountJson['email'] as String? ?? '',
+        phone: accountJson['phone'] as String? ?? '',
+        createdAt: createdAt,
+        bookings: bookings,
+        vehicles: vehicles,
+        preferredLocation: accountJson['preferredLocation'] as String?,
+      ),
+    );
+  }
 }
 
 /// Minimal FIPS 180-4 SHA-256 implementation for salted password hashing.

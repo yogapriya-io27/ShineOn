@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
@@ -11,24 +11,28 @@ class AppSession extends ChangeNotifier {
     bool hasCompletedOnboarding = false,
     CustomerAccount? currentUser,
     SessionStore? store,
-  })  : _authBackend = authBackend ?? LocalAuthBackend(),
-        // Named params differ from private field names, so initializing formals
-        // are not applicable here.
+  })  : _authBackend = authBackend ?? LocalAuthBackend(store: store),
         // ignore: prefer_initializing_formals
         _hasCompletedOnboarding = hasCompletedOnboarding,
         // ignore: prefer_initializing_formals
         _currentUser = currentUser,
         // ignore: prefer_initializing_formals
-        _store = store;
+        _store = store,
+        _rememberMe = store?.rememberMe ?? false,
+        _rememberedEmail = store?.rememberedEmail;
 
   final AuthBackend _authBackend;
   final SessionStore? _store;
   bool _hasCompletedOnboarding;
   CustomerAccount? _currentUser;
+  bool _rememberMe;
+  String? _rememberedEmail;
 
   bool get hasCompletedOnboarding => _hasCompletedOnboarding;
   CustomerAccount? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
+  bool get rememberMe => _rememberMe;
+  String? get rememberedEmail => _rememberedEmail;
 
   List<WashBooking> get bookings => _currentUser?.bookings ?? const [];
 
@@ -36,6 +40,26 @@ class AppSession extends ChangeNotifier {
     if (_hasCompletedOnboarding) return;
     _markOnboardingCompleted();
     notifyListeners();
+  }
+
+  /// Restores a remembered authenticated session (if any).
+  Future<void> restoreSession() async {
+    final store = _store;
+    if (store == null) return;
+    _rememberMe = store.rememberMe;
+    _rememberedEmail = store.rememberedEmail;
+    final userId = store.currentUserId;
+    if (!_rememberMe || userId == null || userId.isEmpty) {
+      return;
+    }
+    final account = await _authBackend.getAccountById(userId);
+    if (account != null) {
+      _currentUser = account;
+      _hasCompletedOnboarding = true;
+      notifyListeners();
+    } else {
+      await store.clearCurrentUserId();
+    }
   }
 
   /// Registers a unique customer account with empty personal data.
@@ -53,6 +77,7 @@ class AppSession extends ChangeNotifier {
     );
     _markOnboardingCompleted();
     _currentUser = account;
+    await _persistSignedInUser(account.id);
     notifyListeners();
     return account;
   }
@@ -60,6 +85,7 @@ class AppSession extends ChangeNotifier {
   Future<CustomerAccount> signInCustomer({
     required String email,
     required String password,
+    bool rememberMe = false,
   }) async {
     final account = await _authBackend.signIn(
       email: email,
@@ -67,14 +93,33 @@ class AppSession extends ChangeNotifier {
     );
     _markOnboardingCompleted();
     _currentUser = account;
+    _rememberMe = rememberMe;
+    _rememberedEmail = email.trim();
+    final store = _store;
+    if (store != null) {
+      await store.saveRememberMe(rememberMe);
+      if (rememberMe) {
+        await store.saveRememberedEmail(_rememberedEmail!);
+        await store.saveCurrentUserId(account.id);
+      } else {
+        await store.clearRememberedEmail();
+        await store.clearCurrentUserId();
+      }
+    }
     notifyListeners();
     return account;
   }
 
-  void _markOnboardingCompleted() {
-    if (_hasCompletedOnboarding) return;
-    _hasCompletedOnboarding = true;
-    _store?.saveOnboardingCompleted(true);
+  Future<void> resetPassword({
+    required String email,
+    required String phone,
+    required String newPassword,
+  }) {
+    return _authBackend.resetPassword(
+      email: email,
+      phone: phone,
+      newPassword: newPassword,
+    );
   }
 
   Future<void> addBooking(WashBooking booking) async {
@@ -87,9 +132,32 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signOut() {
-    if (_currentUser == null) return;
+  /// Clears the active user session and any persisted session identifiers.
+  Future<void> signOut() async {
     _currentUser = null;
+    final store = _store;
+    if (store != null) {
+      await store.clearCurrentUserId();
+      if (!_rememberMe) {
+        await store.clearRememberedEmail();
+      }
+    }
     notifyListeners();
+  }
+
+  Future<void> _persistSignedInUser(String userId) async {
+    final store = _store;
+    if (store == null) return;
+    // Registration signs the user in for this session; remember-me preference
+    // remains whatever the user last chose.
+    if (_rememberMe) {
+      await store.saveCurrentUserId(userId);
+    }
+  }
+
+  void _markOnboardingCompleted() {
+    if (_hasCompletedOnboarding) return;
+    _hasCompletedOnboarding = true;
+    _store?.saveOnboardingCompleted(true);
   }
 }

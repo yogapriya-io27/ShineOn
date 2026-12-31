@@ -50,9 +50,11 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final screens = [
       HomeScreen(
+        userName: widget.session?.currentUser?.name,
         onBookNow: () => _openBooking(),
         onBookService: (service) => _openBooking(service: service),
         onViewServices: () => setState(() => _selectedIndex = 1),
+        onViewBookings: () => setState(() => _selectedIndex = 2),
       ),
       ServicesScreen(onBook: (service) => _openBooking(service: service)),
       BookingsScreen(bookings: _bookings, onBookNow: () => _openBooking()),

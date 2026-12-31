@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/screens/login_screen.dart';
 import 'package:shineon_car_wash/screens/register_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
@@ -89,14 +90,25 @@ class ProfileScreen extends StatelessWidget {
               icon: user != null
                   ? Icons.logout_rounded
                   : Icons.person_add_alt_1_rounded,
-              onPressed: () {
-                session!.signOut();
-                Navigator.of(context).pushAndRemoveUntil<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => RegisterScreen(session: session!),
-                  ),
-                  (_) => false,
-                );
+              onPressed: () async {
+                final nav = Navigator.of(context);
+                final activeSession = session!;
+                if (user != null) {
+                  await activeSession.signOut();
+                  nav.pushAndRemoveUntil<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LoginScreen(session: activeSession),
+                    ),
+                    (_) => false,
+                  );
+                } else {
+                  nav.pushAndRemoveUntil<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RegisterScreen(session: activeSession),
+                    ),
+                    (_) => false,
+                  );
+                }
               },
             ),
           ],
