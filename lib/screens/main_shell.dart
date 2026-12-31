@@ -6,6 +6,7 @@ import 'package:shineon_car_wash/screens/bookings_screen.dart';
 import 'package:shineon_car_wash/screens/home_screen.dart';
 import 'package:shineon_car_wash/screens/profile_screen.dart';
 import 'package:shineon_car_wash/screens/services_screen.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -44,8 +45,50 @@ class _MainShellState extends State<MainShell> {
       const ProfileScreen(),
     ];
 
+    final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
+    final content = IndexedStack(index: _selectedIndex, children: screens);
+
+    if (isWide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _selectedIndex,
+              labelType: NavigationRailLabelType.all,
+              onDestinationSelected: (index) =>
+                  setState(() => _selectedIndex = index),
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: Text('Home'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.local_car_wash_outlined),
+                  selectedIcon: Icon(Icons.local_car_wash_rounded),
+                  label: Text('Services'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: Text('Bookings'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: Text('Profile'),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: screens),
+      body: content,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

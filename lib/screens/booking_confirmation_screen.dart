@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/app_components.dart';
 
 class BookingConfirmationScreen extends StatelessWidget {
   const BookingConfirmationScreen({required this.booking, super.key});
@@ -25,42 +26,42 @@ class BookingConfirmationScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+      body: AppPage(
+        maxWidth: 600,
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
             child: Column(
               children: [
-                Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    color: AppColors.mint.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: AppColors.blue,
-                    size: 48,
-                  ),
+                const AppIconTile(
+                  icon: Icons.check_rounded,
+                  size: 88,
+                  iconSize: AppIconSizes.xxl,
+                  backgroundColor: AppColors.silverLight,
+                  borderRadius: AppRadius.pill,
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: AppSpacing.lg),
+                AppBadge(
+                  label: 'CONFIRMED · ${booking.confirmationCode}',
+                  backgroundColor: AppColors.successLight,
+                  foregroundColor: AppColors.success,
+                  icon: Icons.verified_rounded,
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 Text(
                   'You’re all booked!',
                   style: Theme.of(context).textTheme.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   'We can’t wait to see you and your ride.',
                   style: Theme.of(context).textTheme.bodyLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
+                const SizedBox(height: AppSpacing.xxl),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
                       children: [
                         _DetailRow(
                           label: 'Confirmation',
@@ -83,18 +84,16 @@ class BookingConfirmationScreen extends StatelessWidget {
                           isLast: true,
                         ),
                       ],
-                    ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                ElevatedButton(
+                const SizedBox(height: AppSpacing.xl),
+                AppButton(
+                  label: 'Back to home',
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Back to home'),
                 ),
               ],
             ),
           ),
-        ),
       ),
     );
   }
@@ -120,11 +119,14 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: AppColors.deepBlue,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

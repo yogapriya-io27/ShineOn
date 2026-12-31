@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/app_components.dart';
 
 class ServiceCard extends StatelessWidget {
   const ServiceCard({
@@ -16,83 +17,61 @@ class ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? AppColors.blue : AppColors.border,
-              width: selected ? 2 : 1,
-            ),
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      borderColor: selected ? AppColors.royalBlue : AppColors.border,
+      child: Row(
+        children: [
+          AppIconTile(
+            icon: _iconFor(service.id),
+            backgroundColor: AppColors.silverLight,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.mint.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  service.name,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                child: Icon(_iconFor(service.id), color: AppColors.blue),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      service.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      service.description,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${service.durationMinutes} min',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  service.description,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${service.durationMinutes} min',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.steel,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '\$${service.price}',
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 17,
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '\$${service.price}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.deepBlue,
                       fontWeight: FontWeight.w800,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.arrow_forward_ios_rounded,
-                    size: selected ? 20 : 16,
-                    color: selected ? AppColors.blue : AppColors.muted,
-                  ),
-                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Icon(
+                selected ? Icons.check_circle_rounded : Icons.arrow_forward_ios_rounded,
+                size: selected ? 20 : 16,
+                color: selected ? AppColors.royalBlue : AppColors.silver,
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

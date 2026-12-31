@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/app_components.dart';
 
 class BookingsScreen extends StatelessWidget {
   const BookingsScreen({
@@ -14,9 +15,9 @@ class BookingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return AppPage(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -24,18 +25,19 @@ class BookingsScreen extends StatelessWidget {
               'Your appointments',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'All your ShineOn visits, together.',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: AppSpacing.xxl),
             Expanded(
               child: bookings.isEmpty
                   ? _EmptyBookings(onBookNow: onBookNow)
                   : ListView.separated(
                       itemCount: bookings.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) =>
                           _BookingCard(booking: bookings[index]),
                     ),
@@ -58,35 +60,31 @@ class _EmptyBookings extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: AppColors.mint.withValues(alpha: 0.13),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.calendar_month_outlined,
-              size: 34,
-              color: AppColors.blue,
-            ),
+          const AppIconTile(
+            icon: Icons.calendar_month_outlined,
+            size: 76,
+            iconSize: AppIconSizes.xl,
+            backgroundColor: AppColors.silverLight,
+            borderRadius: AppRadius.pill,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             'Nothing on the calendar yet',
             style: Theme.of(context).textTheme.titleMedium,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'Book your first wash and we’ll save the details here.',
             style: Theme.of(context).textTheme.bodyMedium,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 18),
-          FilledButton.tonal(
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Book a wash',
             onPressed: onBookNow,
-            child: const Text('Book a wash'),
+            variant: AppButtonVariant.secondary,
+            expanded: false,
           ),
         ],
       ),
@@ -116,65 +114,62 @@ class _BookingCard extends StatelessWidget {
       'Nov',
       'Dec',
     ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 58,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.mint.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    weekdays[booking.date.weekday - 1],
-                    style: const TextStyle(color: AppColors.blue, fontSize: 12),
-                  ),
-                  Text(
-                    '${booking.date.day}',
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            width: 58,
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.silverLight,
+              borderRadius: BorderRadius.circular(AppRadius.control),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    booking.service.name,
-                    style: Theme.of(context).textTheme.titleMedium,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  weekdays[booking.date.weekday - 1],
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  '${booking.date.day}',
+                  style: const TextStyle(
+                    color: AppColors.deepBlue,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${months[booking.date.month - 1]} ${booking.date.day} · ${booking.timeSlot}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${booking.vehicle} · \$${booking.service.price}',
-                    style: const TextStyle(
-                      color: AppColors.blue,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(Icons.check_circle_rounded, color: AppColors.mint),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  booking.service.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${months[booking.date.month - 1]} ${booking.date.day} · ${booking.timeSlot}',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${booking.vehicle} · \$${booking.service.price}',
+                  style: const TextStyle(
+                    color: AppColors.royalBlue,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.check_circle_rounded, color: AppColors.success),
+        ],
       ),
     );
   }

@@ -44,6 +44,31 @@ test/
 - Android uses Flutter-managed compile/target SDK levels, Java/Kotlin 17, and
   the `com.shineon.carwash` application ID.
 
+## Royal blue and silver design system
+
+The shared tokens live in `lib/utils/app_theme.dart`; reusable presentation
+primitives live in `lib/widgets/app_components.dart`.
+
+- **Palette:** royal blue `#2457C5` for primary actions and selection; deep blue
+  `#142B57` for prominent text and hero surfaces; silver `#C8D0DC` and light
+  silver `#E8ECF2` for borders, icon tiles, and supporting surfaces; cool gray
+  `#65748B` for secondary text; white cards on a soft `#F4F6FA` canvas.
+- **Typography:** Roboto with a bold 28–36 px display/headline scale, 20 px
+  section titles, 16 px card titles/body, and 12–14 px supporting labels.
+- **Buttons:** shared 52 px high rounded primary buttons, silver-toned
+  secondary buttons, and silver-outline actions. `AppButton` provides primary,
+  secondary, and outline variants with optional icons and full-width layout.
+- **Cards and icons:** white cards use an 18 px radius and subtle silver
+  outline; icon tiles use silver fills and consistent royal-blue icons.
+- **Spacing and shape:** `AppSpacing` defines a 4–40 px rhythm; `AppRadius`
+  standardizes control, card, panel, and pill corners.
+- **Responsive layout:** `AppPage` applies safe areas, consistent adaptive
+  gutters, and a maximum content width. Wide screens get more breathing room;
+  phones retain compact page margins. Booking forms and confirmation content
+  use narrower maximum widths for legibility.
+- **Reusable pieces:** `AppPage`, `AppCard`, `AppButton`, `AppSectionHeader`,
+  and `AppIconTile` keep screen-level styling consistent.
+
 ## MVP screens and essential features
 
 1. **Home** — ShineOn introduction, booking action, and featured services.

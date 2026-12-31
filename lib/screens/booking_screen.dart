@@ -4,6 +4,7 @@ import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/screens/booking_confirmation_screen.dart';
 import 'package:shineon_car_wash/services/service_catalog.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/app_components.dart';
 import 'package:shineon_car_wash/widgets/service_card.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -50,30 +51,33 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Book your wash')),
-      body: SafeArea(
-        top: false,
+      body: AppPage(
+        maxWidth: 720,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           children: [
             _StepLabel(number: '1', title: 'Choose your wash'),
-            const SizedBox(height: 12),
-            for (final service in serviceCatalog) ...[
-              ServiceCard(
-                service: service,
-                selected: service.id == _selectedService.id,
-                onTap: () => setState(() => _selectedService = service),
-              ),
-              const SizedBox(height: 10),
-            ],
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.md),
+            AppResponsiveGrid(
+              children: [
+                for (final service in serviceCatalog)
+                  ServiceCard(
+                    service: service,
+                    selected: service.id == _selectedService.id,
+                    onTap: () => setState(() => _selectedService = service),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
             _StepLabel(number: '2', title: 'Pick a day'),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               height: 78,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _dates.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   final date = _dates[index];
                   final selected = DateUtils.isSameDay(date, _selectedDate);
@@ -85,12 +89,12 @@ class _BookingScreenState extends State<BookingScreen> {
                 },
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             _StepLabel(number: '3', title: 'Choose a time'),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Wrap(
-              spacing: 9,
-              runSpacing: 9,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: _timeSlots.map((time) {
                 final selected = time == _selectedTime;
                 return ChoiceChip(
@@ -98,13 +102,13 @@ class _BookingScreenState extends State<BookingScreen> {
                   selected: selected,
                   onSelected: (_) => setState(() => _selectedTime = time),
                   showCheckmark: false,
-                  selectedColor: AppColors.blue,
-                  backgroundColor: Colors.white,
+                  selectedColor: AppColors.royalBlue,
+                  backgroundColor: AppColors.surface,
                   side: BorderSide(
-                    color: selected ? AppColors.blue : AppColors.border,
+                    color: selected ? AppColors.royalBlue : AppColors.border,
                   ),
                   labelStyle: TextStyle(
-                    color: selected ? Colors.white : AppColors.navy,
+                    color: selected ? Colors.white : AppColors.deepBlue,
                     fontWeight: FontWeight.w600,
                   ),
                   padding: const EdgeInsets.symmetric(
@@ -114,23 +118,13 @@ class _BookingScreenState extends State<BookingScreen> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             _StepLabel(number: '4', title: 'Select your vehicle'),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
               initialValue: _selectedVehicle,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                prefixIcon: const Icon(Icons.directions_car_outlined),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.directions_car_outlined),
               ),
               items: _vehicles
                   .map(
@@ -144,18 +138,15 @@ class _BookingScreenState extends State<BookingScreen> {
                 }
               },
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             _BookingSummary(
               service: _selectedService,
               date: _selectedDate,
               time: _selectedTime,
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _confirmBooking,
-              child: const Text('Confirm appointment'),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(label: 'Confirm appointment', onPressed: _confirmBooking),
+            const SizedBox(height: AppSpacing.sm),
             const Text(
               'Payment is handled at the wash location.',
               textAlign: TextAlign.center,
@@ -199,7 +190,7 @@ class _StepLabel extends StatelessWidget {
           height: 28,
           alignment: Alignment.center,
           decoration: const BoxDecoration(
-            color: AppColors.blue,
+            color: AppColors.royalBlue,
             shape: BoxShape.circle,
           ),
           child: Text(
@@ -211,7 +202,9 @@ class _StepLabel extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
       ],
     );
   }
@@ -233,14 +226,14 @@ class _DateOption extends StatelessWidget {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
         width: 60,
         decoration: BoxDecoration(
-          color: selected ? AppColors.blue : Colors.white,
-          borderRadius: BorderRadius.circular(15),
+          color: selected ? AppColors.royalBlue : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: selected ? AppColors.blue : AppColors.border,
+            color: selected ? AppColors.royalBlue : AppColors.border,
           ),
         ),
         child: Column(
@@ -296,21 +289,19 @@ class _BookingSummary extends StatelessWidget {
       'Nov',
       'Dec',
     ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.mint.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppCard(
+      color: AppColors.silverLight,
+      borderColor: AppColors.silver,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
-          const Icon(Icons.receipt_long_outlined, color: AppColors.blue),
-          const SizedBox(width: 12),
+          const Icon(Icons.receipt_long_outlined, color: AppColors.royalBlue),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               '${service.name} · ${months[date.month - 1]} ${date.day} · $time',
               style: const TextStyle(
-                color: AppColors.navy,
+                color: AppColors.deepBlue,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -318,7 +309,7 @@ class _BookingSummary extends StatelessWidget {
           Text(
             '\$${service.price}',
             style: const TextStyle(
-              color: AppColors.navy,
+              color: AppColors.deepBlue,
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),

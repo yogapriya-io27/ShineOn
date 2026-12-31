@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/services/service_catalog.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/app_components.dart';
 import 'package:shineon_car_wash/widgets/service_card.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -18,26 +19,27 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return AppPage(
+      maxWidth: 920,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
         children: [
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.blue,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.local_car_wash_rounded,
-                  color: Colors.white,
-                ),
+              const AppIconTile(
+                icon: Icons.local_car_wash_rounded,
+                backgroundColor: AppColors.royalBlue,
+                foregroundColor: Colors.white,
+                size: 44,
+                borderRadius: AppRadius.control,
               ),
-              const SizedBox(width: 10),
-              Text('ShineOn', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(width: AppSpacing.md),
+              Text(
+                'ShineOn',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
               const Spacer(),
               IconButton(
                 onPressed: onBookNow,
@@ -46,29 +48,35 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.xxl),
           Text(
             'A brighter day starts here.',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Your car deserves a little shine.',
             style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: AppColors.muted),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.xxl),
           _BookingBanner(onBookNow: onBookNow),
-          const SizedBox(height: 24),
-          const _SectionTitle(
+          const SizedBox(height: AppSpacing.section),
+          const AppSectionHeader(
             title: 'Made for your ride',
             subtitle: 'Pick your perfect refresh',
           ),
-          const SizedBox(height: 12),
-          for (final service in serviceCatalog.take(2)) ...[
-            ServiceCard(service: service, onTap: () => onBookService(service)),
-            const SizedBox(height: 10),
-          ],
+          const SizedBox(height: AppSpacing.md),
+          AppResponsiveGrid(
+            children: [
+              for (final service in serviceCatalog.take(2))
+                ServiceCard(
+                  service: service,
+                  onTap: () => onBookService(service),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           TextButton.icon(
             onPressed: onViewServices,
             icon: const Icon(Icons.arrow_forward_rounded),
@@ -80,7 +88,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
           const _TrustRow(),
         ],
       ),
@@ -96,41 +104,27 @@ class _BookingBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.navy, AppColors.blue],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
+        gradient: AppGradients.royalHero,
+        borderRadius: BorderRadius.circular(AppRadius.panel),
+        boxShadow: AppShadows.hero,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const Text(
-              'YOUR CLEAN-CAR MOMENT',
-              style: TextStyle(
-                color: AppColors.gold,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
-              ),
-            ),
+          AppBadge(
+            label: 'YOUR CLEAN-CAR MOMENT',
+            backgroundColor: AppColors.silver.withValues(alpha: 0.2),
+            foregroundColor: AppColors.silverLight,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.lg),
           Text(
-            'Make time for\\na little shine.',
+            'Make time for\na little shine.',
             style: Theme.of(context).textTheme.headlineMedium
                 ?.copyWith(color: Colors.white, fontSize: 26),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Book a time that works for you. We’ll take it from here.',
             style: TextStyle(
@@ -138,40 +132,14 @@ class _BookingBanner extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 18),
-          FilledButton(
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Book an appointment',
+            icon: Icons.calendar_month_rounded,
             onPressed: onBookNow,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.navy,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-            ),
-            child: const Text('Book an appointment'),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 3),
-        Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-      ],
     );
   }
 }
@@ -183,16 +151,20 @@ class _TrustRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.star_rounded, color: AppColors.gold),
-        const SizedBox(width: 6),
+        const Icon(Icons.star_rounded, color: AppColors.royalBlue),
+        const SizedBox(width: AppSpacing.sm),
         Text(
           'Loved by local drivers',
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColors.navy, fontWeight: FontWeight.w600),
         ),
         const Spacer(),
-        const Icon(Icons.verified_outlined, color: AppColors.mint, size: 19),
-        const SizedBox(width: 5),
+        const Icon(
+          Icons.verified_outlined,
+          color: AppColors.steel,
+          size: 19,
+        ),
+        const SizedBox(width: AppSpacing.xs),
         Text('Easy booking', style: Theme.of(context).textTheme.bodyMedium),
       ],
     );
