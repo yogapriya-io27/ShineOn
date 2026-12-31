@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
+import 'package:shineon_car_wash/services/session_store.dart';
 
 /// Holds onboarding and authenticated customer session state.
 class AppSession extends ChangeNotifier {
@@ -9,11 +10,19 @@ class AppSession extends ChangeNotifier {
     AuthBackend? authBackend,
     bool hasCompletedOnboarding = false,
     CustomerAccount? currentUser,
+    SessionStore? store,
   })  : _authBackend = authBackend ?? LocalAuthBackend(),
+        // Named params differ from private field names, so initializing formals
+        // are not applicable here.
+        // ignore: prefer_initializing_formals
         _hasCompletedOnboarding = hasCompletedOnboarding,
-        _currentUser = currentUser;
+        // ignore: prefer_initializing_formals
+        _currentUser = currentUser,
+        // ignore: prefer_initializing_formals
+        _store = store;
 
   final AuthBackend _authBackend;
+  final SessionStore? _store;
   bool _hasCompletedOnboarding;
   CustomerAccount? _currentUser;
 
@@ -25,7 +34,7 @@ class AppSession extends ChangeNotifier {
 
   void completeOnboarding() {
     if (_hasCompletedOnboarding) return;
-    _hasCompletedOnboarding = true;
+    _markOnboardingCompleted();
     notifyListeners();
   }
 
@@ -42,7 +51,7 @@ class AppSession extends ChangeNotifier {
       phone: phone,
       password: password,
     );
-    _hasCompletedOnboarding = true;
+    _markOnboardingCompleted();
     _currentUser = account;
     notifyListeners();
     return account;
@@ -56,10 +65,16 @@ class AppSession extends ChangeNotifier {
       email: email,
       password: password,
     );
-    _hasCompletedOnboarding = true;
+    _markOnboardingCompleted();
     _currentUser = account;
     notifyListeners();
     return account;
+  }
+
+  void _markOnboardingCompleted() {
+    if (_hasCompletedOnboarding) return;
+    _hasCompletedOnboarding = true;
+    _store?.saveOnboardingCompleted(true);
   }
 
   Future<void> addBooking(WashBooking booking) async {

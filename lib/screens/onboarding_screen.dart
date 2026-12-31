@@ -17,6 +17,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  bool _isCompleting = false;
 
   static const _pages = [
     _OnboardingPageData(
@@ -62,15 +63,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _completeOnboarding() {
+    if (_isCompleting) return;
+    _isCompleting = true;
     widget.session.completeOnboarding();
     final destination = widget.session.isAuthenticated
         ? MainShell(session: widget.session)
         : RegisterScreen(session: widget.session);
     Navigator.of(context).pushReplacement<void, void>(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => destination,
-        transitionsBuilder: (_, animation, _, child) => FadeTransition(
-          opacity: animation,
+        pageBuilder: (_, animation, secondaryAnimation) => destination,
+        transitionsBuilder: (_, animation, secondaryAnimation, child) =>
+            FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
           child: child,
         ),
         transitionDuration: const Duration(milliseconds: 320),
@@ -194,38 +198,41 @@ class _OnboardingSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _IllustrationCard(
-          primaryIcon: data.primaryIcon,
-          accentIcon: data.accentIcon,
-          secondaryIcon: data.secondaryIcon,
-        ),
-        const SizedBox(height: AppSpacing.section),
-        AppBadge(
-          label: data.badge,
-          backgroundColor: AppColors.silverLight,
-          foregroundColor: AppColors.royalBlue,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          data.title,
-          style: Theme.of(context).textTheme.headlineMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Text(
-            data.description,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppColors.steel,
-                ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _IllustrationCard(
+            primaryIcon: data.primaryIcon,
+            accentIcon: data.accentIcon,
+            secondaryIcon: data.secondaryIcon,
+          ),
+          const SizedBox(height: AppSpacing.section),
+          AppBadge(
+            label: data.badge,
+            backgroundColor: AppColors.silverLight,
+            foregroundColor: AppColors.royalBlue,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            data.title,
+            style: Theme.of(context).textTheme.headlineMedium,
             textAlign: TextAlign.center,
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Text(
+              data.description,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: AppColors.steel,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
