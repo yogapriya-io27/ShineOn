@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/screens/main_shell.dart';
+import 'package:shineon_car_wash/screens/register_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
@@ -62,9 +63,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _completeOnboarding() {
     widget.session.completeOnboarding();
+    final destination = widget.session.isAuthenticated
+        ? MainShell(session: widget.session)
+        : RegisterScreen(session: widget.session);
     Navigator.of(context).pushReplacement<void, void>(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => const MainShell(),
+        pageBuilder: (_, _, _) => destination,
         transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: animation,
           child: child,

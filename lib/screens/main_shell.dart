@@ -6,10 +6,13 @@ import 'package:shineon_car_wash/screens/bookings_screen.dart';
 import 'package:shineon_car_wash/screens/home_screen.dart';
 import 'package:shineon_car_wash/screens/profile_screen.dart';
 import 'package:shineon_car_wash/screens/services_screen.dart';
+import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({this.session, super.key});
+
+  final AppSession? session;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -17,7 +20,12 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
-  final List<WashBooking> _bookings = [];
+  final List<WashBooking> _guestBookings = [];
+
+  List<WashBooking> get _bookings =>
+      widget.session?.isAuthenticated == true
+          ? widget.session!.bookings
+          : _guestBookings;
 
   void _openBooking({CarWashService? service}) {
     Navigator.of(context).push<void>(
@@ -25,7 +33,13 @@ class _MainShellState extends State<MainShell> {
         builder: (_) => BookingScreen(
           initialService: service,
           onBookingCreated: (booking) {
-            setState(() => _bookings.insert(0, booking));
+            if (widget.session?.isAuthenticated == true) {
+              widget.session!.addBooking(booking).then((_) {
+                if (mounted) setState(() {});
+              });
+            } else {
+              setState(() => _guestBookings.insert(0, booking));
+            }
           },
         ),
       ),
@@ -42,7 +56,7 @@ class _MainShellState extends State<MainShell> {
       ),
       ServicesScreen(onBook: (service) => _openBooking(service: service)),
       BookingsScreen(bookings: _bookings, onBookNow: () => _openBooking()),
-      const ProfileScreen(),
+      ProfileScreen(session: widget.session),
     ];
 
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;

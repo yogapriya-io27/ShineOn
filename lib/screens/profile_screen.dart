@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/screens/register_screen.dart';
+import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({this.session, super.key});
+
+  final AppSession? session;
 
   @override
   Widget build(BuildContext context) {
+    final user = session?.currentUser;
+
     return AppPage(
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
@@ -19,45 +25,49 @@ class ProfileScreen extends StatelessWidget {
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Row(
-                children: [
-                  const AppIconTile(
-                    icon: Icons.person_rounded,
-                    size: 54,
-                    iconSize: 26,
-                    backgroundColor: AppColors.silverLight,
-                    borderRadius: AppRadius.pill,
+              children: [
+                const AppIconTile(
+                  icon: Icons.person_rounded,
+                  size: 54,
+                  iconSize: AppIconSizes.lg,
+                  backgroundColor: AppColors.silverLight,
+                  borderRadius: AppRadius.pill,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.name ?? 'Welcome to ShineOn',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        user != null
+                            ? '${user.email} · ${user.phone}'
+                            : 'Your clean-car club starts here.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Welcome to ShineOn',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Your clean-car club starts here.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          const _ProfileOption(
+          _ProfileOption(
             icon: Icons.directions_car_outlined,
             title: 'My vehicles',
-            subtitle: 'Save a vehicle for faster booking',
+            subtitle: user == null || user.vehicles.isEmpty
+                ? 'Save a vehicle for faster booking'
+                : '${user.vehicles.length} saved vehicle(s)',
           ),
           const SizedBox(height: AppSpacing.md),
-          const _ProfileOption(
+          _ProfileOption(
             icon: Icons.location_on_outlined,
             title: 'Preferred location',
-            subtitle: 'ShineOn Downtown',
+            subtitle: user?.preferredLocation ?? 'No location saved yet',
           ),
           const SizedBox(height: AppSpacing.md),
           const _ProfileOption(
@@ -71,6 +81,25 @@ class ProfileScreen extends StatelessWidget {
             title: 'About ShineOn',
             subtitle: 'A little more shine, every day',
           ),
+          if (session != null) ...[
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton(
+              label: user != null ? 'Sign out' : 'Create account',
+              variant: AppButtonVariant.outline,
+              icon: user != null
+                  ? Icons.logout_rounded
+                  : Icons.person_add_alt_1_rounded,
+              onPressed: () {
+                session!.signOut();
+                Navigator.of(context).pushAndRemoveUntil<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RegisterScreen(session: session!),
+                  ),
+                  (_) => false,
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/screens/main_shell.dart';
 import 'package:shineon_car_wash/screens/onboarding_screen.dart';
+import 'package:shineon_car_wash/screens/register_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
@@ -62,9 +63,9 @@ class _SplashScreenState extends State<SplashScreen>
     if (!widget.session.hasCompletedOnboarding) {
       destination = OnboardingScreen(session: widget.session);
     } else if (!widget.session.isAuthenticated) {
-      destination = const MainShell();
+      destination = RegisterScreen(session: widget.session);
     } else {
-      destination = const MainShell();
+      destination = MainShell(session: widget.session);
     }
 
     Navigator.of(context).pushReplacement<void, void>(
