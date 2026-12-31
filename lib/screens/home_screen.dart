@@ -1,6 +1,5 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
-import 'package:shineon_car_wash/services/service_catalog.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
 import 'package:shineon_car_wash/widgets/service_card.dart';
@@ -12,6 +11,8 @@ class HomeScreen extends StatelessWidget {
     required this.onViewServices,
     required this.onViewBookings,
     this.userName,
+    this.services = const [],
+    this.isLoadingServices = false,
     super.key,
   });
 
@@ -20,6 +21,8 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onViewServices;
   final VoidCallback onViewBookings;
   final String? userName;
+  final List<CarWashService> services;
+  final bool isLoadingServices;
 
   @override
   Widget build(BuildContext context) {
@@ -109,15 +112,23 @@ class HomeScreen extends StatelessWidget {
             subtitle: 'Pick your perfect refresh',
           ),
           const SizedBox(height: AppSpacing.md),
-          AppResponsiveGrid(
-            children: [
-              for (final service in serviceCatalog.take(2))
-                ServiceCard(
-                  service: service,
-                  onTap: () => onBookService(service),
-                ),
-            ],
-          ),
+          if (isLoadingServices && services.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.royalBlue),
+              ),
+            )
+          else
+            AppResponsiveGrid(
+              children: [
+                for (final service in services.take(2))
+                  ServiceCard(
+                    service: service,
+                    onTap: () => onBookService(service),
+                  ),
+              ],
+            ),
           const SizedBox(height: AppSpacing.md),
           TextButton.icon(
             onPressed: onViewServices,

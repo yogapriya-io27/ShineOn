@@ -11,11 +11,13 @@ class BookingScreen extends StatefulWidget {
   const BookingScreen({
     required this.onBookingCreated,
     this.initialService,
+    this.serviceBackend = defaultServiceBackend,
     super.key,
   });
 
   final ValueChanged<WashBooking> onBookingCreated;
   final CarWashService? initialService;
+  final ServiceBackend serviceBackend;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -32,19 +34,46 @@ class _BookingScreenState extends State<BookingScreen> {
   ];
   static const _vehicles = ['Compact', 'Sedan', 'SUV / Truck'];
 
-  late CarWashService _selectedService;
+  List<CarWashService> _services = const [];
+  CarWashService? _selectedService;
   late final List<DateTime> _dates;
   late DateTime _selectedDate;
   String _selectedTime = _timeSlots.first;
   String _selectedVehicle = _vehicles[1];
+  bool _isLoadingServices = true;
 
   @override
   void initState() {
     super.initState();
-    _selectedService = widget.initialService ?? serviceCatalog.first;
+    _selectedService = widget.initialService;
     final today = DateUtils.dateOnly(DateTime.now());
     _dates = List.generate(7, (index) => today.add(Duration(days: index)));
     _selectedDate = _dates.first;
+    _loadServices();
+  }
+
+  Future<void> _loadServices() async {
+    try {
+      final services = await widget.serviceBackend.fetchServices();
+      if (!mounted) return;
+      setState(() {
+        _services = services;
+        final initial = _selectedService;
+        if (initial != null) {
+          final match = services.where((s) => s.id == initial.id);
+          _selectedService = match.isNotEmpty ? match.first : initial;
+        } else {
+          _selectedService = services.isNotEmpty ? services.first : null;
+        }
+        _isLoadingServices = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _services = const [];
+        _isLoadingServices = false;
+      });
+    }
   }
 
   @override
@@ -58,16 +87,24 @@ class _BookingScreenState extends State<BookingScreen> {
           children: [
             _StepLabel(number: '1', title: 'Choose your wash'),
             const SizedBox(height: AppSpacing.md),
-            AppResponsiveGrid(
-              children: [
-                for (final service in serviceCatalog)
-                  ServiceCard(
-                    service: service,
-                    selected: service.id == _selectedService.id,
-                    onTap: () => setState(() => _selectedService = service),
-                  ),
-              ],
-            ),
+            if (_isLoadingServices && _services.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.royalBlue),
+                ),
+              )
+            else
+              AppResponsiveGrid(
+                children: [
+                  for (final service in _services)
+                    ServiceCard(
+                      service: service,
+                      selected: service.id == _selectedService?.id,
+                      onTap: () => setState(() => _selectedService = service),
+                    ),
+                ],
+              ),
             const SizedBox(height: AppSpacing.lg),
             _StepLabel(number: '2', title: 'Pick a day'),
             const SizedBox(height: AppSpacing.md),
@@ -139,13 +176,17 @@ class _BookingScreenState extends State<BookingScreen> {
               },
             ),
             const SizedBox(height: AppSpacing.xl),
-            _BookingSummary(
-              service: _selectedService,
-              date: _selectedDate,
-              time: _selectedTime,
-            ),
+            if (_selectedService != null)
+              _BookingSummary(
+                service: _selectedService!,
+                date: _selectedDate,
+                time: _selectedTime,
+              ),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: 'Confirm appointment', onPressed: _confirmBooking),
+            AppButton(
+              label: 'Confirm appointment',
+              onPressed: _selectedService == null ? null : _confirmBooking,
+            ),
             const SizedBox(height: AppSpacing.sm),
             const Text(
               'Payment is handled at the wash location.',
@@ -159,9 +200,11 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   void _confirmBooking() {
+    final service = _selectedService;
+    if (service == null) return;
     final booking = WashBooking(
       confirmationCode: 'SO${DateTime.now().millisecondsSinceEpoch % 1000000}',
-      service: _selectedService,
+      service: service,
       date: _selectedDate,
       timeSlot: _selectedTime,
       vehicle: _selectedVehicle,

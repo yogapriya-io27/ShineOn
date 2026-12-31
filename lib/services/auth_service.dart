@@ -341,13 +341,7 @@ class _StoredUser {
                   'date': b.date.toIso8601String(),
                   'timeSlot': b.timeSlot,
                   'vehicle': b.vehicle,
-                  'service': {
-                    'id': b.service.id,
-                    'name': b.service.name,
-                    'description': b.service.description,
-                    'price': b.service.price,
-                    'durationMinutes': b.service.durationMinutes,
-                  },
+                  'service': b.service.toJson(),
                 },
               )
               .toList(),
@@ -377,14 +371,7 @@ class _StoredUser {
             date: date,
             timeSlot: b['timeSlot'] as String? ?? '',
             vehicle: b['vehicle'] as String? ?? '',
-            service: CarWashService(
-              id: serviceJson['id'] as String? ?? '',
-              name: serviceJson['name'] as String? ?? '',
-              description: serviceJson['description'] as String? ?? '',
-              price: (serviceJson['price'] as num?)?.toInt() ?? 0,
-              durationMinutes:
-                  (serviceJson['durationMinutes'] as num?)?.toInt() ?? 0,
-            ),
+            service: CarWashService.fromJson(serviceJson),
           ),
         );
       }
