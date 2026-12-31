@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/core/theme/app_theme.dart';
-import 'package:shineon_car_wash/features/services/domain/car_wash_service.dart';
+import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
 
 class ServiceCard extends StatelessWidget {
   const ServiceCard({

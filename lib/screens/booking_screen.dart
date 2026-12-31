@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/core/theme/app_theme.dart';
-import 'package:shineon_car_wash/features/booking/domain/wash_booking.dart';
-import 'package:shineon_car_wash/features/booking/presentation/booking_confirmation_screen.dart';
-import 'package:shineon_car_wash/features/services/data/service_catalog.dart';
-import 'package:shineon_car_wash/features/services/domain/car_wash_service.dart';
-import 'package:shineon_car_wash/features/services/presentation/widgets/service_card.dart';
+import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/models/wash_booking.dart';
+import 'package:shineon_car_wash/screens/booking_confirmation_screen.dart';
+import 'package:shineon_car_wash/services/service_catalog.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/service_card.dart';
 
 class BookingScreen extends StatefulWidget {
   const BookingScreen({

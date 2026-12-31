@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/core/theme/app_theme.dart';
-import 'package:shineon_car_wash/features/booking/domain/wash_booking.dart';
+import 'package:shineon_car_wash/models/wash_booking.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
 
 class BookingsScreen extends StatelessWidget {
   const BookingsScreen({

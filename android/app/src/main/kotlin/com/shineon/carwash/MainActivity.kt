@@ -1,4 +1,4 @@
-package com.shineon.shineon_car_wash
+package com.shineon.carwash
 
 import io.flutter.embedding.android.FlutterActivity
 

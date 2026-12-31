@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/core/theme/app_theme.dart';
-import 'package:shineon_car_wash/features/services/data/service_catalog.dart';
-import 'package:shineon_car_wash/features/services/domain/car_wash_service.dart';
-import 'package:shineon_car_wash/features/services/presentation/widgets/service_card.dart';
+import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/services/service_catalog.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
+import 'package:shineon_car_wash/widgets/service_card.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({

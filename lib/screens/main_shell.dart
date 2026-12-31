@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/features/booking/domain/wash_booking.dart';
-import 'package:shineon_car_wash/features/booking/presentation/booking_screen.dart';
-import 'package:shineon_car_wash/features/bookings/presentation/bookings_screen.dart';
-import 'package:shineon_car_wash/features/home/presentation/home_screen.dart';
-import 'package:shineon_car_wash/features/profile/presentation/profile_screen.dart';
-import 'package:shineon_car_wash/features/services/domain/car_wash_service.dart';
-import 'package:shineon_car_wash/features/services/presentation/services_screen.dart';
+import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/models/wash_booking.dart';
+import 'package:shineon_car_wash/screens/booking_screen.dart';
+import 'package:shineon_car_wash/screens/bookings_screen.dart';
+import 'package:shineon_car_wash/screens/home_screen.dart';
+import 'package:shineon_car_wash/screens/profile_screen.dart';
+import 'package:shineon_car_wash/screens/services_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});

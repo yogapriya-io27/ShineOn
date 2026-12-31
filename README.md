@@ -7,47 +7,42 @@ live availability.
 
 ## Architecture
 
-The app uses a feature-first structure. Screens own presentation and local
-interaction state; the navigation shell coordinates top-level tabs and keeps
-newly-created bookings available during the current app session.
+The Dart package is `shineon_car_wash`; the Android application ID is
+`com.shineon.carwash`. The app separates screens, reusable widgets, models,
+service data, and shared utilities into top-level folders under `lib/`.
 
 ```text
 lib/
   main.dart
   app/
     shineon_app.dart
-  core/
-    theme/
-      app_theme.dart
-  features/
-    navigation/presentation/
-      main_shell.dart
-    home/presentation/
-      home_screen.dart
-    services/
-      data/service_catalog.dart
-      domain/car_wash_service.dart
-      presentation/services_screen.dart
-      presentation/widgets/service_card.dart
-    booking/
-      domain/wash_booking.dart
-      presentation/booking_screen.dart
-      presentation/booking_confirmation_screen.dart
-    bookings/presentation/
-      bookings_screen.dart
-    profile/presentation/
-      profile_screen.dart
+  screens/
+    main_shell.dart
+    home_screen.dart
+    services_screen.dart
+    booking_screen.dart
+    booking_confirmation_screen.dart
+    bookings_screen.dart
+    profile_screen.dart
+  widgets/
+    service_card.dart
+  models/
+    car_wash_service.dart
+    wash_booking.dart
+  services/
+    service_catalog.dart
+  utils/
+    app_theme.dart
 test/
   widget_test.dart
 ```
 
 ### Dependencies
 
-- Flutter SDK and Material 3 for app and UI.
+- Flutter SDK and `material_ui` for Material widgets.
 - `flutter_test` and `flutter_lints` for tests and static analysis.
-- No third-party runtime packages are needed for this starter. Add routing,
-  state-management, localization, and API packages once production needs are
-  defined, rather than introducing unused dependencies.
+- Android uses Flutter-managed compile/target SDK levels, Java/Kotlin 17, and
+  the `com.shineon.carwash` application ID.
 
 ## MVP screens and essential features
 

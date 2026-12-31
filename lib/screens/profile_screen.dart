@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shineon_car_wash/core/theme/app_theme.dart';
+import 'package:shineon_car_wash/utils/app_theme.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
