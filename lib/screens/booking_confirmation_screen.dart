@@ -28,72 +28,82 @@ class BookingConfirmationScreen extends StatelessWidget {
     return Scaffold(
       body: AppPage(
         maxWidth: 600,
-        child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-            child: Column(
-              children: [
-                const AppIconTile(
-                  icon: Icons.check_rounded,
-                  size: 88,
-                  iconSize: AppIconSizes.xxl,
-                  backgroundColor: AppColors.silverLight,
-                  borderRadius: AppRadius.pill,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Column(
+                  children: [
+                    const AppIconTile(
+                      icon: Icons.check_rounded,
+                      size: 80,
+                      iconSize: AppIconSizes.xl,
+                      backgroundColor: AppColors.silverLight,
+                      borderRadius: AppRadius.pill,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppBadge(
+                      label: 'CONFIRMED • ${booking.confirmationCode}',
+                      backgroundColor: AppColors.successLight,
+                      foregroundColor: AppColors.success,
+                      icon: Icons.verified_rounded,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'You’re all booked!',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'We can’t wait to see you and your ride.',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        children: [
+                          _DetailRow(
+                            label: 'Confirmation',
+                            value: booking.confirmationCode,
+                          ),
+                          _DetailRow(
+                            label: 'Service',
+                            value: booking.service.name,
+                          ),
+                          _DetailRow(
+                            label: 'Date',
+                            value:
+                                '${months[booking.date.month - 1]} ${booking.date.day}, ${booking.date.year}',
+                          ),
+                          _DetailRow(label: 'Time', value: booking.timeSlot),
+                          _DetailRow(label: 'Vehicle', value: booking.vehicle),
+                          if (booking.address.isNotEmpty)
+                            _DetailRow(label: 'Address', value: booking.address),
+                          _DetailRow(
+                            label: 'Total',
+                            value: '\$${booking.service.price}',
+                            isLast: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                AppBadge(
-                  label: 'CONFIRMED · ${booking.confirmationCode}',
-                  backgroundColor: AppColors.successLight,
-                  foregroundColor: AppColors.success,
-                  icon: Icons.verified_rounded,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'You’re all booked!',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'We can’t wait to see you and your ride.',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-                AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                      children: [
-                        _DetailRow(
-                          label: 'Confirmation',
-                          value: booking.confirmationCode,
-                        ),
-                        _DetailRow(
-                          label: 'Service',
-                          value: booking.service.name,
-                        ),
-                        _DetailRow(
-                          label: 'Date',
-                          value:
-                              '${months[booking.date.month - 1]} ${booking.date.day}, ${booking.date.year}',
-                        ),
-                        _DetailRow(label: 'Time', value: booking.timeSlot),
-                        _DetailRow(label: 'Vehicle', value: booking.vehicle),
-                        _DetailRow(
-                          label: 'Total',
-                          value: '\$${booking.service.price}',
-                          isLast: true,
-                        ),
-                      ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                AppButton(
-                  label: 'Back to home',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: AppButton(
+                label: 'Back to home',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -113,12 +123,14 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: Text(
               value,

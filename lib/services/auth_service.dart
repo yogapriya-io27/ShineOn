@@ -573,6 +573,7 @@ class _StoredUser {
                   'date': b.date.toIso8601String(),
                   'timeSlot': b.timeSlot,
                   'vehicle': b.vehicle,
+                  'address': b.address,
                   'service': b.service.toJson(),
                 },
               )
@@ -605,6 +606,7 @@ class _StoredUser {
             date: date,
             timeSlot: b['timeSlot'] as String? ?? '',
             vehicle: b['vehicle'] as String? ?? '',
+            address: b['address'] as String? ?? '',
             service: CarWashService.fromJson(serviceJson),
           ),
         );

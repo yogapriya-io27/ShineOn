@@ -53,6 +53,18 @@ void main() {
 
     expect(find.text('Book your wash'), findsOneWidget);
     await tester.scrollUntilVisible(
+      find.byType(TextFormField),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byType(TextFormField));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField),
+      '12 Lakeview Road, Chennai 600001',
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
       find.text('Confirm appointment'),
       500,
       scrollable: find.byType(Scrollable).first,

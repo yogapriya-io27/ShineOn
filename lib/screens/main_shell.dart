@@ -68,6 +68,7 @@ class _MainShellState extends State<MainShell> {
       MaterialPageRoute<void>(
         builder: (_) => BookingScreen(
           initialService: service,
+          session: widget.session,
           onBookingCreated: (booking) {
             if (widget.session?.isAuthenticated == true) {
               widget.session!.addBooking(booking).then((_) {

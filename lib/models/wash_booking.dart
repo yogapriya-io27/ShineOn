@@ -7,6 +7,7 @@ class WashBooking {
     required this.date,
     required this.timeSlot,
     required this.vehicle,
+    this.address = '',
   });
 
   final String confirmationCode;
@@ -14,4 +15,5 @@ class WashBooking {
   final DateTime date;
   final String timeSlot;
   final String vehicle;
+  final String address;
 }
