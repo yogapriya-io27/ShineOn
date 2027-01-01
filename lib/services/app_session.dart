@@ -1,5 +1,7 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/service_address.dart';
+import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
 import 'package:shineon_car_wash/services/session_store.dart';
@@ -130,6 +132,82 @@ class AppSession extends ChangeNotifier {
       booking: booking,
     );
     notifyListeners();
+  }
+
+  Future<void> addVehicle(Vehicle vehicle) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Please sign in to manage your vehicles.',
+      );
+    }
+    _currentUser = await _authBackend.addVehicle(userId: user.id, vehicle: vehicle);
+    notifyListeners();
+  }
+
+  Future<void> updateVehicle(Vehicle vehicle) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Please sign in to manage your vehicles.',
+      );
+    }
+    _currentUser =
+        await _authBackend.updateVehicle(userId: user.id, vehicle: vehicle);
+    notifyListeners();
+  }
+
+  Future<void> deleteVehicle(String vehicleId) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Please sign in to manage your vehicles.',
+      );
+    }
+    _currentUser =
+        await _authBackend.deleteVehicle(userId: user.id, vehicleId: vehicleId);
+    notifyListeners();
+  }
+
+  Future<void> addAddress(ServiceAddress address) async {
+    final user = _requireCurrentUser('manage your addresses');
+    _currentUser = await _authBackend.addAddress(userId: user.id, address: address);
+    notifyListeners();
+  }
+
+  Future<void> updateAddress(ServiceAddress address) async {
+    final user = _requireCurrentUser('manage your addresses');
+    _currentUser =
+        await _authBackend.updateAddress(userId: user.id, address: address);
+    notifyListeners();
+  }
+
+  Future<void> deleteAddress(String addressId) async {
+    final user = _requireCurrentUser('manage your addresses');
+    _currentUser =
+        await _authBackend.deleteAddress(userId: user.id, addressId: addressId);
+    notifyListeners();
+  }
+
+  Future<void> selectAddress(String addressId) async {
+    final user = _requireCurrentUser('select an address');
+    _currentUser =
+        await _authBackend.selectAddress(userId: user.id, addressId: addressId);
+    notifyListeners();
+  }
+
+  CustomerAccount _requireCurrentUser(String action) {
+    final user = _currentUser;
+    if (user == null) {
+      throw AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Please sign in to $action.',
+      );
+    }
+    return user;
   }
 
   /// Clears the active user session and any persisted session identifiers.

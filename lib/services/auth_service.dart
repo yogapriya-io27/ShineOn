@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/service_address.dart';
+import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/session_store.dart';
 
@@ -52,6 +54,41 @@ abstract class AuthBackend {
     required String email,
     required String phone,
     required String newPassword,
+  });
+
+  Future<CustomerAccount> addVehicle({
+    required String userId,
+    required Vehicle vehicle,
+  });
+
+  Future<CustomerAccount> updateVehicle({
+    required String userId,
+    required Vehicle vehicle,
+  });
+
+  Future<CustomerAccount> deleteVehicle({
+    required String userId,
+    required String vehicleId,
+  });
+
+  Future<CustomerAccount> addAddress({
+    required String userId,
+    required ServiceAddress address,
+  });
+
+  Future<CustomerAccount> updateAddress({
+    required String userId,
+    required ServiceAddress address,
+  });
+
+  Future<CustomerAccount> deleteAddress({
+    required String userId,
+    required String addressId,
+  });
+
+  Future<CustomerAccount> selectAddress({
+    required String userId,
+    required String addressId,
   });
 }
 
@@ -252,6 +289,201 @@ class LocalAuthBackend implements AuthBackend {
     return updatedAccount;
   }
 
+  @override
+  Future<CustomerAccount> addVehicle({
+    required String userId,
+    required Vehicle vehicle,
+  }) async {
+    final stored = _requireUser(userId);
+    _validateVehicle(vehicle);
+    final updated = stored.account.copyWith(
+      vehicles: [...stored.account.vehicles, vehicle],
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> updateVehicle({
+    required String userId,
+    required Vehicle vehicle,
+  }) async {
+    final stored = _requireUser(userId);
+    _validateVehicle(vehicle);
+    final exists = stored.account.vehicles.any((v) => v.id == vehicle.id);
+    if (!exists) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'The selected vehicle could not be found.',
+      );
+    }
+    final updated = stored.account.copyWith(
+      vehicles: [
+        for (final v in stored.account.vehicles)
+          if (v.id == vehicle.id) vehicle else v,
+      ],
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> deleteVehicle({
+    required String userId,
+    required String vehicleId,
+  }) async {
+    final stored = _requireUser(userId);
+    final updated = stored.account.copyWith(
+      vehicles: stored.account.vehicles.where((v) => v.id != vehicleId).toList(),
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> addAddress({
+    required String userId,
+    required ServiceAddress address,
+  }) async {
+    final stored = _requireUser(userId);
+    _validateAddress(address);
+    final addresses = [...stored.account.addresses, address];
+    final selectedId = stored.account.selectedAddressId ?? address.id;
+    final updated = stored.account.copyWith(
+      addresses: addresses,
+      selectedAddressId: selectedId,
+      preferredLocation: _selectedAddressSummary(addresses, selectedId),
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> updateAddress({
+    required String userId,
+    required ServiceAddress address,
+  }) async {
+    final stored = _requireUser(userId);
+    _validateAddress(address);
+    final exists = stored.account.addresses.any((a) => a.id == address.id);
+    if (!exists) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'The selected address could not be found.',
+      );
+    }
+    final addresses = [
+      for (final a in stored.account.addresses)
+        if (a.id == address.id) address else a,
+    ];
+    final selectedId = stored.account.selectedAddressId;
+    final updated = stored.account.copyWith(
+      addresses: addresses,
+      preferredLocation: _selectedAddressSummary(addresses, selectedId),
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> deleteAddress({
+    required String userId,
+    required String addressId,
+  }) async {
+    final stored = _requireUser(userId);
+    final addresses =
+        stored.account.addresses.where((a) => a.id != addressId).toList();
+    var selectedId = stored.account.selectedAddressId;
+    if (selectedId == addressId) {
+      selectedId = addresses.isNotEmpty ? addresses.first.id : null;
+    }
+    final updated = stored.account.copyWith(
+      addresses: addresses,
+      selectedAddressId: selectedId,
+      preferredLocation: _selectedAddressSummary(addresses, selectedId),
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<CustomerAccount> selectAddress({
+    required String userId,
+    required String addressId,
+  }) async {
+    final stored = _requireUser(userId);
+    final exists = stored.account.addresses.any((a) => a.id == addressId);
+    if (!exists) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'The selected address could not be found.',
+      );
+    }
+    final updated = stored.account.copyWith(
+      selectedAddressId: addressId,
+      preferredLocation:
+          _selectedAddressSummary(stored.account.addresses, addressId),
+    );
+    return _saveAccount(userId, updated, stored);
+  }
+
+  void _validateAddress(ServiceAddress address) {
+    if (address.houseNumber.trim().isEmpty ||
+        address.street.trim().isEmpty ||
+        address.city.trim().isEmpty ||
+        address.pincode.trim().isEmpty) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Please complete the required address fields.',
+      );
+    }
+    final pin = address.pincode.trim();
+    if (pin.length < 4 || pin.length > 10) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Please enter a valid pincode.',
+      );
+    }
+  }
+
+  String? _selectedAddressSummary(List<ServiceAddress> addresses, String? id) {
+    for (final a in addresses) {
+      if (a.id == id) return a.summary;
+    }
+    return null;
+  }
+
+  _StoredUser _requireUser(String userId) {
+    final stored = _usersById[userId];
+    if (stored == null) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Your session could not be verified. Please sign in again.',
+      );
+    }
+    return stored;
+  }
+
+  Future<CustomerAccount> _saveAccount(
+    String userId,
+    CustomerAccount updatedAccount,
+    _StoredUser stored,
+  ) async {
+    _usersById[userId] = _StoredUser(
+      account: updatedAccount,
+      salt: stored.salt,
+      passwordHash: stored.passwordHash,
+    );
+    await _persistState();
+    return updatedAccount;
+  }
+
+  void _validateVehicle(Vehicle vehicle) {
+    if (vehicle.type.trim().isEmpty ||
+        vehicle.brand.trim().isEmpty ||
+        vehicle.model.trim().isEmpty ||
+        vehicle.registrationNumber.trim().isEmpty) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Please complete all vehicle fields.',
+      );
+    }
+  }
+
   bool _isStrongPassword(String password) {
     if (password.length < 8) return false;
     final hasLetter = RegExp(r'[A-Za-z]').hasMatch(password);
@@ -345,7 +577,9 @@ class _StoredUser {
                 },
               )
               .toList(),
-          'vehicles': account.vehicles,
+          'vehicles': account.vehicles.map((v) => v.toJson()).toList(),
+          'addresses': account.addresses.map((a) => a.toJson()).toList(),
+          'selectedAddressId': account.selectedAddressId,
           'preferredLocation': account.preferredLocation,
         },
       };
@@ -378,9 +612,37 @@ class _StoredUser {
     }
 
     final vehiclesRaw = accountJson['vehicles'];
-    final vehicles = vehiclesRaw is List
-        ? vehiclesRaw.whereType<String>().toList()
-        : const <String>[];
+    final vehicles = <Vehicle>[];
+    if (vehiclesRaw is List) {
+      for (final v in vehiclesRaw) {
+        if (v is Map<String, dynamic>) {
+          final vehicle = Vehicle.fromJson(v);
+          if (vehicle != null) vehicles.add(vehicle);
+        } else if (v is String && v.trim().isNotEmpty) {
+          // Backward compat for old string-only vehicle records.
+          vehicles.add(
+            Vehicle(
+              id: 'legacy_${v.hashCode}',
+              type: 'Car',
+              brand: v.trim(),
+              model: '',
+              registrationNumber: 'N/A',
+            ),
+          );
+        }
+      }
+    }
+
+    final addressesRaw = accountJson['addresses'];
+    final addresses = <ServiceAddress>[];
+    if (addressesRaw is List) {
+      for (final a in addressesRaw) {
+        if (a is Map<String, dynamic>) {
+          final address = ServiceAddress.fromJson(a);
+          if (address != null) addresses.add(address);
+        }
+      }
+    }
 
     final createdAt =
         DateTime.tryParse(accountJson['createdAt'] as String? ?? '') ??
@@ -397,6 +659,8 @@ class _StoredUser {
         createdAt: createdAt,
         bookings: bookings,
         vehicles: vehicles,
+        addresses: addresses,
+        selectedAddressId: accountJson['selectedAddressId'] as String?,
         preferredLocation: accountJson['preferredLocation'] as String?,
       ),
     );

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/screens/addresses_screen.dart';
 import 'package:shineon_car_wash/screens/login_screen.dart';
 import 'package:shineon_car_wash/screens/register_screen.dart';
+import 'package:shineon_car_wash/screens/vehicles_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
@@ -12,7 +15,17 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = session?.currentUser;
+    final session = this.session;
+    if (session == null) {
+      return _build(context, null);
+    }
+    return AnimatedBuilder(
+      animation: session,
+      builder: (context, _) => _build(context, session.currentUser),
+    );
+  }
+
+  Widget _build(BuildContext context, CustomerAccount? user) {
 
     return AppPage(
       child: ListView(
@@ -63,12 +76,48 @@ class ProfileScreen extends StatelessWidget {
             subtitle: user == null || user.vehicles.isEmpty
                 ? 'Save a vehicle for faster booking'
                 : '${user.vehicles.length} saved vehicle(s)',
+            onTap: () {
+              if (session == null) return;
+              if (user == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please sign in to manage your vehicles.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                return;
+              }
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => VehiclesScreen(session: session!),
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           _ProfileOption(
             icon: Icons.location_on_outlined,
-            title: 'Preferred location',
-            subtitle: user?.preferredLocation ?? 'No location saved yet',
+            title: 'Service address',
+            subtitle: user?.selectedAddress?.summary ??
+                user?.preferredLocation ??
+                'Add and select your doorstep address',
+            onTap: () {
+              if (session == null) return;
+              if (user == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please sign in to manage addresses.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                return;
+              }
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => AddressesScreen(session: session!),
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           const _ProfileOption(
@@ -123,17 +172,20 @@ class _ProfileOption extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
       padding: EdgeInsets.zero,
       child: ListTile(
+        onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.xs,
