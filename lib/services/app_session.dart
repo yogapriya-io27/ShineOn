@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/foundation.dart';
+import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
@@ -132,6 +133,13 @@ class AppSession extends ChangeNotifier {
       booking: booking,
     );
     notifyListeners();
+  }
+
+  Future<List<BookingSlotAvailability>> getAvailability({
+    required DateTime date,
+    required List<String> slots,
+  }) {
+    return _authBackend.getAvailability(date: date, slots: slots);
   }
 
   Future<void> addVehicle(Vehicle vehicle) async {

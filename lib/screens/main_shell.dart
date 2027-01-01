@@ -70,13 +70,8 @@ class _MainShellState extends State<MainShell> {
           initialService: service,
           session: widget.session,
           onBookingCreated: (booking) {
-            if (widget.session?.isAuthenticated == true) {
-              widget.session!.addBooking(booking).then((_) {
-                if (mounted) setState(() {});
-              });
-            } else {
-              setState(() => _guestBookings.insert(0, booking));
-            }
+            // Guest bookings are stored locally in the shell.
+            setState(() => _guestBookings.insert(0, booking));
           },
         ),
       ),

@@ -1,10 +1,12 @@
 ﻿import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/screens/booking_confirmation_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
+import 'package:shineon_car_wash/services/auth_service.dart';
 import 'package:shineon_car_wash/services/service_catalog.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
@@ -43,12 +45,15 @@ class _BookingScreenState extends State<BookingScreen> {
   CarWashService? _selectedService;
   late final List<DateTime> _dates;
   late DateTime _selectedDate;
-  String _selectedTime = _timeSlots.first;
+  String? _selectedTime;
   String _manualVehicleType = _manualVehicleTypes[1];
   String? _selectedVehicleId;
   String? _selectedAddressId;
   final _manualAddressController = TextEditingController();
   bool _isLoadingServices = true;
+  bool _isLoadingAvailability = true;
+  bool _isSubmitting = false;
+  List<BookingSlotAvailability> _availability = const [];
 
   @override
   void initState() {
@@ -61,6 +66,7 @@ class _BookingScreenState extends State<BookingScreen> {
     _selectedVehicleId = user?.vehicles.isNotEmpty == true ? user!.vehicles.first.id : null;
     _selectedAddressId = user?.selectedAddressId ?? (user?.addresses.isNotEmpty == true ? user!.addresses.first.id : null);
     _loadServices();
+    _loadAvailability();
   }
 
   @override
@@ -91,6 +97,81 @@ class _BookingScreenState extends State<BookingScreen> {
         _isLoadingServices = false;
       });
     }
+  }
+
+  Future<void> _loadAvailability() async {
+    setState(() => _isLoadingAvailability = true);
+    try {
+      final session = widget.session;
+      var date = _selectedDate;
+      var availability = session != null
+          ? await session.getAvailability(date: date, slots: _timeSlots)
+          : _fallbackAvailability(date);
+
+      // If no slots remain today, move to the next available day automatically.
+      if (!availability.any((s) => s.isAvailable)) {
+        for (final candidate in _dates) {
+          if (candidate.isBefore(DateUtils.dateOnly(date))) continue;
+          final candidateAvailability = session != null
+              ? await session.getAvailability(date: candidate, slots: _timeSlots)
+              : _fallbackAvailability(candidate);
+          if (candidateAvailability.any((s) => s.isAvailable)) {
+            date = candidate;
+            availability = candidateAvailability;
+            break;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedDate = date;
+        _availability = availability;
+        _isLoadingAvailability = false;
+        final current = _selectedTime;
+        final currentIsAvailable =
+            availability.any((s) => s.time == current && s.isAvailable);
+        if (!currentIsAvailable) {
+          final firstAvailable = availability.where((s) => s.isAvailable).toList();
+          _selectedTime =
+              firstAvailable.isNotEmpty ? firstAvailable.first.time : null;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final availability = _fallbackAvailability(_selectedDate);
+      setState(() {
+        _availability = availability;
+        _isLoadingAvailability = false;
+        final firstAvailable = availability.where((s) => s.isAvailable).toList();
+        _selectedTime ??=
+            firstAvailable.isNotEmpty ? firstAvailable.first.time : null;
+      });
+    }
+  }
+
+  List<BookingSlotAvailability> _fallbackAvailability(DateTime date) {
+    final now = DateTime.now();
+    return _timeSlots.map((time) {
+      // Simple past check fallback.
+      final slot = _parseSlot(date, time);
+      final isPast = slot != null && slot.isBefore(now);
+      return BookingSlotAvailability(time: time, remaining: isPast ? 0 : 2, isPast: isPast);
+    }).toList();
+  }
+
+  DateTime? _parseSlot(DateTime date, String time) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$').firstMatch(time.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!;
+    if (period == 'AM') {
+      if (hour == 12) hour = 0;
+    } else {
+      if (hour != 12) hour += 12;
+    }
+    return DateTime(date.year, date.month, date.day, hour, minute);
   }
 
   String _resolveVehicleLabel(List<Vehicle> savedVehicles) {
@@ -158,7 +239,10 @@ class _BookingScreenState extends State<BookingScreen> {
                   return _DateOption(
                     date: date,
                     selected: DateUtils.isSameDay(date, _selectedDate),
-                    onTap: () => setState(() => _selectedDate = date),
+                    onTap: () {
+                      setState(() => _selectedDate = date);
+                      _loadAvailability();
+                    },
                   );
                 },
               ),
@@ -166,24 +250,58 @@ class _BookingScreenState extends State<BookingScreen> {
             const SizedBox(height: AppSpacing.xl),
             _StepLabel(number: '3', title: 'Choose a time'),
             const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: _timeSlots.map((time) {
-                final selected = time == _selectedTime;
-                return ChoiceChip(
-                  label: Text(time),
-                  selected: selected,
-                  onSelected: (_) => setState(() => _selectedTime = time),
-                  showCheckmark: false,
-                  selectedColor: AppColors.royalBlue,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(color: selected ? AppColors.royalBlue : AppColors.border),
-                  labelStyle: TextStyle(color: selected ? Colors.white : AppColors.deepBlue, fontWeight: FontWeight.w600),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                );
-              }).toList(),
-            ),
+            if (_isLoadingAvailability)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.royalBlue),
+                  ),
+                ),
+              )
+            else
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: _availability.map((slot) {
+                  final selected = slot.time == _selectedTime;
+                  final unavailable = !slot.isAvailable;
+                  final label = slot.isPast
+                      ? '${slot.time} • Past'
+                      : slot.remaining <= 0
+                          ? '${slot.time} • Full'
+                          : '${slot.time} • ${slot.remaining} left';
+                  return ChoiceChip(
+                    label: Text(label),
+                    selected: selected,
+                    onSelected: unavailable ? null : (_) => setState(() => _selectedTime = slot.time),
+                    showCheckmark: false,
+                    selectedColor: AppColors.royalBlue,
+                    disabledColor: AppColors.silverLight,
+                    backgroundColor: AppColors.surface,
+                    side: BorderSide(
+                      color: selected
+                          ? AppColors.royalBlue
+                          : unavailable
+                              ? AppColors.border
+                              : AppColors.border,
+                    ),
+                    labelStyle: TextStyle(
+                      color: selected
+                          ? Colors.white
+                          : unavailable
+                              ? AppColors.steel
+                              : AppColors.deepBlue,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+                  );
+                }).toList(),
+              ),
             const SizedBox(height: AppSpacing.xl),
             _StepLabel(number: '4', title: 'Select your vehicle'),
             const SizedBox(height: AppSpacing.md),
@@ -242,14 +360,16 @@ class _BookingScreenState extends State<BookingScreen> {
               _BookingSummary(
                 service: _selectedService!,
                 date: _selectedDate,
-                time: _selectedTime,
+                time: _selectedTime ?? 'Select a time slot',
                 vehicle: _resolveVehicleLabel(savedVehicles),
                 address: _resolveAddressLabel(savedAddresses),
               ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: 'Confirm appointment',
-              onPressed: _selectedService == null ? null : _confirmBooking,
+              label: _isSubmitting ? 'Confirming…' : 'Confirm appointment',
+              onPressed: (_selectedService == null || _selectedTime == null || _isSubmitting)
+                  ? null
+                  : _confirmBooking,
             ),
             const SizedBox(height: AppSpacing.sm),
             const Text(
@@ -263,10 +383,21 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  void _confirmBooking() {
+  Future<void> _confirmBooking() async {
     final service = _selectedService;
     if (service == null) {
       _showValidationError('Please select a service package.');
+      return;
+    }
+    final selectedTime = _selectedTime;
+    if (selectedTime == null || selectedTime.isEmpty) {
+      _showValidationError('Please select an available time slot.');
+      return;
+    }
+    final selectedSlot = _availability.where((s) => s.time == selectedTime).toList();
+    if (selectedSlot.isNotEmpty && !selectedSlot.first.isAvailable) {
+      _showValidationError('That time slot is no longer available. Please choose another.');
+      _loadAvailability();
       return;
     }
     final user = widget.session?.currentUser;
@@ -290,11 +421,32 @@ class _BookingScreenState extends State<BookingScreen> {
       confirmationCode: 'SO${DateTime.now().millisecondsSinceEpoch % 1000000}',
       service: service,
       date: _selectedDate,
-      timeSlot: _selectedTime,
+      timeSlot: selectedTime,
       vehicle: _resolveVehicleLabel(savedVehicles),
       address: _resolveAddressLabel(savedAddresses),
     );
-    widget.onBookingCreated(booking);
+
+    setState(() => _isSubmitting = true);
+    try {
+      if (widget.session?.isAuthenticated == true) {
+        await widget.session!.addBooking(booking);
+      } else {
+        widget.onBookingCreated(booking);
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showValidationError(e.message);
+      _loadAvailability();
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showValidationError('Unable to confirm booking. Please try again.');
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute<void>(
         builder: (_) => BookingConfirmationScreen(booking: booking),

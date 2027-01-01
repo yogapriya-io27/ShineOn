@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
 import 'dart:math';
 
+import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
@@ -44,6 +45,11 @@ abstract class AuthBackend {
   Future<CustomerAccount> addBooking({
     required String userId,
     required WashBooking booking,
+  });
+
+  Future<List<BookingSlotAvailability>> getAvailability({
+    required DateTime date,
+    required List<String> slots,
   });
 
   /// Restores a previously authenticated user by id (for "remember me" sessions).
@@ -265,6 +271,53 @@ class LocalAuthBackend implements AuthBackend {
     await _persistState();
   }
 
+  static const int _slotCapacity = 2;
+
+  @override
+  Future<List<BookingSlotAvailability>> getAvailability({
+    required DateTime date,
+    required List<String> slots,
+  }) async {
+    await Future<void>.value();
+    final now = DateTime.now();
+    return slots.map((time) {
+      final remaining = _remainingForSlot(date: date, time: time);
+      final slotDateTime = _slotDateTime(date, time);
+      final isPast = slotDateTime != null && slotDateTime.isBefore(now);
+      return BookingSlotAvailability(time: time, remaining: remaining, isPast: isPast);
+    }).toList();
+  }
+
+  int _remainingForSlot({required DateTime date, required String time}) {
+    var count = 0;
+    for (final stored in _usersById.values) {
+      for (final booking in stored.account.bookings) {
+        if (_isSameDay(booking.date, date) && booking.timeSlot == time) {
+          count++;
+        }
+      }
+    }
+    final remaining = _slotCapacity - count;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  DateTime? _slotDateTime(DateTime date, String time) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$').firstMatch(time.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!;
+    if (period == 'AM') {
+      if (hour == 12) hour = 0;
+    } else {
+      if (hour != 12) hour += 12;
+    }
+    return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
   @override
   Future<CustomerAccount> addBooking({
     required String userId,
@@ -277,6 +330,23 @@ class LocalAuthBackend implements AuthBackend {
         'Your session could not be verified. Please sign in again.',
       );
     }
+
+    final slotDateTime = _slotDateTime(booking.date, booking.timeSlot);
+    if (slotDateTime != null && slotDateTime.isBefore(DateTime.now())) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'This time slot has already passed. Please choose another slot.',
+      );
+    }
+
+    final remaining = _remainingForSlot(date: booking.date, time: booking.timeSlot);
+    if (remaining <= 0) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'This time slot is fully booked. Please choose another available slot.',
+      );
+    }
+
     final updatedAccount = stored.account.copyWith(
       bookings: [booking, ...stored.account.bookings],
     );
