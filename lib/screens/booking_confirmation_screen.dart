@@ -86,11 +86,11 @@ class BookingConfirmationScreen extends StatelessWidget {
                           if (booking.discount > 0)
                             _DetailRow(
                               label: 'Discount',
-                              value: '-\$${booking.discount}',
+                              value: '-₹${booking.discount}',
                             ),
                           _DetailRow(
                             label: 'Total paid',
-                            value: '\$${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price}',
+                            value: '₹${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price}',
                             isLast: true,
                           ),
                         ],

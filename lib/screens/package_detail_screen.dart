@@ -94,7 +94,7 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '\$${service.price}',
+                      '₹${service.price}',
                       style:
                           Theme.of(context).textTheme.headlineMedium?.copyWith(
                                 color: AppColors.royalBlue,

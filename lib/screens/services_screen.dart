@@ -102,7 +102,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Selected: ${selectedService.name} (\$${selectedService.price})',
+                        'Selected: ${selectedService.name} (₹${selectedService.price})',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
@@ -117,7 +117,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
               ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'All prices are in USD. Services are loaded from the ShineOn backend catalog and confirmed when you book.',
+              'All prices are in INR (₹). Services are loaded from the ShineOn backend catalog and confirmed when you book.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -229,7 +229,7 @@ class _ServiceDetailCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      '\$${service.price}',
+                      '₹${service.price}',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             color: AppColors.royalBlue,
                             fontWeight: FontWeight.w800,

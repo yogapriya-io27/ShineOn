@@ -2,6 +2,7 @@
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/payment.dart';
 import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
@@ -149,6 +150,39 @@ class AppSession extends ChangeNotifier {
     String? couponCode,
   }) {
     return _authBackend.quotePrice(service: service, couponCode: couponCode);
+  }
+
+  Future<PaymentOrder> createPaymentOrder({
+    required String userId,
+    required int amountInr,
+    required String description,
+  }) {
+    return _authBackend.createPaymentOrder(
+      userId: userId,
+      amountInr: amountInr,
+      description: description,
+    );
+  }
+
+  Future<PaymentOrder> verifyPayment({
+    required String userId,
+    required PaymentVerification verification,
+  }) {
+    return _authBackend.verifyPayment(userId: userId, verification: verification);
+  }
+
+  String createGatewaySignature({
+    required String orderId,
+    required String paymentId,
+    required PaymentStatus status,
+    required int amountInr,
+  }) {
+    return _authBackend.createGatewaySignature(
+      orderId: orderId,
+      paymentId: paymentId,
+      status: status,
+      amountInr: amountInr,
+    );
   }
 
   Future<void> addVehicle(Vehicle vehicle) async {

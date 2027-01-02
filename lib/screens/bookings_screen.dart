@@ -158,7 +158,7 @@ class _BookingCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '${booking.vehicle} · \$${booking.service.price}',
+                  '${booking.vehicle} · ₹${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price}',
                   style: const TextStyle(
                     color: AppColors.royalBlue,
                     fontSize: 13,

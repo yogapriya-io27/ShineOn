@@ -57,7 +57,7 @@ class ServiceCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${service.price}',
+                '₹${service.price}',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: AppColors.deepBlue,
                       fontWeight: FontWeight.w800,

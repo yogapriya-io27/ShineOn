@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/payment.dart';
 import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
@@ -56,6 +57,24 @@ abstract class AuthBackend {
   Future<PricingBreakdown> quotePrice({
     required CarWashService service,
     String? couponCode,
+  });
+
+  Future<PaymentOrder> createPaymentOrder({
+    required String userId,
+    required int amountInr,
+    required String description,
+  });
+
+  Future<PaymentOrder> verifyPayment({
+    required String userId,
+    required PaymentVerification verification,
+  });
+
+  String createGatewaySignature({
+    required String orderId,
+    required String paymentId,
+    required PaymentStatus status,
+    required int amountInr,
   });
 
   /// Restores a previously authenticated user by id (for "remember me" sessions).
@@ -278,7 +297,11 @@ class LocalAuthBackend implements AuthBackend {
   }
 
   static const int _slotCapacity = 2;
-  static const int _doorstepServiceFee = 3;
+  static const int _doorstepServiceFee = 149; // INR doorstep convenience fee
+
+  final Map<String, _PaymentRecord> _paymentsByOrderId = {};
+  final Set<String> _processedPaymentIds = {};
+  late final String _paymentSecret = _generateSalt();
 
   static final Map<String, _Coupon> _coupons = {
     'SHINE10': _Coupon(
@@ -289,8 +312,8 @@ class LocalAuthBackend implements AuthBackend {
     ),
     'FIRSTWASH': _Coupon(
       code: 'FIRSTWASH',
-      description: '\$5 off your first wash',
-      flatOff: 5,
+      description: '₹100 off your first wash',
+      flatOff: 100,
       expiresAt: DateTime(2027, 12, 31, 23, 59, 59),
     ),
     'EXPIRED20': _Coupon(
@@ -344,6 +367,155 @@ class LocalAuthBackend implements AuthBackend {
       total: total < 0 ? 0 : total,
       couponCode: appliedCode,
       couponDescription: description,
+    );
+  }
+
+  @override
+  Future<PaymentOrder> createPaymentOrder({
+    required String userId,
+    required int amountInr,
+    required String description,
+  }) async {
+    await Future<void>.value();
+    _requireUser(userId);
+    if (amountInr <= 0) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Invalid payment amount.',
+      );
+    }
+    _counter += 1;
+    final orderId = 'order_${DateTime.now().microsecondsSinceEpoch}_$_counter';
+    final order = PaymentOrder(
+      orderId: orderId,
+      amountInr: amountInr,
+      currency: 'INR',
+      description: description,
+      status: PaymentStatus.created,
+    );
+    _paymentsByOrderId[orderId] = _PaymentRecord(
+      userId: userId,
+      amountInr: amountInr,
+      status: PaymentStatus.created,
+    );
+    return order;
+  }
+
+  String _paymentSignature({
+    required String orderId,
+    required String paymentId,
+    required String status,
+    required int amountInr,
+  }) {
+    final payload = '$orderId|$paymentId|$status|$amountInr|$_paymentSecret';
+    return base64UrlEncode(_sha256Bytes(utf8.encode(payload)));
+  }
+
+  @override
+  Future<PaymentOrder> verifyPayment({
+    required String userId,
+    required PaymentVerification verification,
+  }) async {
+    await Future<void>.value();
+    _requireUser(userId);
+    final record = _paymentsByOrderId[verification.orderId];
+    if (record == null || record.userId != userId) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Payment order could not be verified.',
+      );
+    }
+
+    // Duplicate/cancel/failure handling.
+    if (_processedPaymentIds.contains(verification.paymentId)) {
+      if (record.status == PaymentStatus.success &&
+          record.paymentId == verification.paymentId) {
+        return PaymentOrder(
+          orderId: verification.orderId,
+          amountInr: record.amountInr,
+          currency: 'INR',
+          description: 'ShineOn booking payment',
+          status: PaymentStatus.success,
+        );
+      }
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Duplicate payment transaction detected. No duplicate charge was applied.',
+      );
+    }
+
+    final expectedSignature = _paymentSignature(
+      orderId: verification.orderId,
+      paymentId: verification.paymentId,
+      status: verification.status.name,
+      amountInr: record.amountInr,
+    );
+    if (!_constantTimeEquals(expectedSignature, verification.signature)) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Payment verification failed. The payment response could not be trusted.',
+      );
+    }
+
+    if (verification.status == PaymentStatus.cancelled) {
+      _paymentsByOrderId[verification.orderId] =
+          record.copyWith(status: PaymentStatus.cancelled, paymentId: verification.paymentId);
+      return PaymentOrder(
+        orderId: verification.orderId,
+        amountInr: record.amountInr,
+        currency: 'INR',
+        description: 'ShineOn booking payment',
+        status: PaymentStatus.cancelled,
+      );
+    }
+
+    if (verification.status == PaymentStatus.failed) {
+      _paymentsByOrderId[verification.orderId] =
+          record.copyWith(status: PaymentStatus.failed, paymentId: verification.paymentId);
+      return PaymentOrder(
+        orderId: verification.orderId,
+        amountInr: record.amountInr,
+        currency: 'INR',
+        description: 'ShineOn booking payment',
+        status: PaymentStatus.failed,
+      );
+    }
+
+    if (verification.status != PaymentStatus.success) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Unsupported payment status.',
+      );
+    }
+
+    _processedPaymentIds.add(verification.paymentId);
+    _paymentsByOrderId[verification.orderId] = record.copyWith(
+      status: PaymentStatus.success,
+      paymentId: verification.paymentId,
+      method: verification.method,
+    );
+
+    return PaymentOrder(
+      orderId: verification.orderId,
+      amountInr: record.amountInr,
+      currency: 'INR',
+      description: 'ShineOn booking payment',
+      status: PaymentStatus.success,
+    );
+  }
+
+  /// Exposed for the local gateway adapter to create a verifiable response.
+  String createGatewaySignature({
+    required String orderId,
+    required String paymentId,
+    required PaymentStatus status,
+    required int amountInr,
+  }) {
+    return _paymentSignature(
+      orderId: orderId,
+      paymentId: paymentId,
+      status: status.name,
+      amountInr: amountInr,
     );
   }
 
@@ -702,6 +874,36 @@ class LocalAuthBackend implements AuthBackend {
       'users': _usersById.values.map((u) => u.toJson()).toList(),
     };
     await store.saveAuthState(jsonEncode(payload));
+  }
+}
+
+class _PaymentRecord {
+  const _PaymentRecord({
+    required this.userId,
+    required this.amountInr,
+    required this.status,
+    this.paymentId,
+    this.method,
+  });
+
+  final String userId;
+  final int amountInr;
+  final PaymentStatus status;
+  final String? paymentId;
+  final PaymentMethod? method;
+
+  _PaymentRecord copyWith({
+    PaymentStatus? status,
+    String? paymentId,
+    PaymentMethod? method,
+  }) {
+    return _PaymentRecord(
+      userId: userId,
+      amountInr: amountInr,
+      status: status ?? this.status,
+      paymentId: paymentId ?? this.paymentId,
+      method: method ?? this.method,
+    );
   }
 }
 

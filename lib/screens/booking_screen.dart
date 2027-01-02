@@ -1,11 +1,13 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/models/payment.dart';
 import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/screens/booking_confirmation_screen.dart';
+import 'package:shineon_car_wash/screens/payment_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
 import 'package:shineon_car_wash/services/service_catalog.dart';
@@ -156,7 +158,7 @@ class _BookingScreenState extends State<BookingScreen> {
     }
     // Guest fallback: local transparent calculation (same rules).
     final packagePrice = service.price;
-    const additionalCharges = 3;
+    const additionalCharges = 149;
     var discount = 0;
     final normalized = couponCode?.trim().toUpperCase();
     String? description;
@@ -167,8 +169,8 @@ class _BookingScreenState extends State<BookingScreen> {
         description = '10% off your wash';
         applied = normalized;
       } else if (normalized == 'FIRSTWASH') {
-        discount = 5;
-        description = '\$5 off your first wash';
+        discount = 100;
+        description = '₹100 off your first wash';
         applied = normalized;
       } else if (normalized == 'EXPIRED20') {
         throw const AuthException(AuthErrorCode.invalidInput, 'This coupon has expired.');
@@ -536,7 +538,11 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: _isSubmitting ? 'Confirming…' : 'Confirm appointment',
+              label: _isSubmitting
+                  ? 'Processing…'
+                  : (widget.session?.isAuthenticated == true
+                      ? 'Proceed to payment'
+                      : 'Confirm appointment'),
               onPressed: (_selectedService == null || _selectedTime == null || _isSubmitting)
                   ? null
                   : _confirmBooking,
@@ -612,6 +618,21 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _isSubmitting = true);
     try {
       if (widget.session?.isAuthenticated == true) {
+        final paid = await Navigator.of(context).push<PaymentOrder>(
+          MaterialPageRoute<PaymentOrder>(
+            builder: (_) => PaymentScreen(
+              session: widget.session!,
+              pricing: pricing,
+              description: 'ShineOn ${service.name} booking',
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (paid == null || paid.status != PaymentStatus.success) {
+          setState(() => _isSubmitting = false);
+          _showValidationError('Payment not completed. Your booking was not confirmed.');
+          return;
+        }
         await widget.session!.addBooking(booking);
       } else {
         widget.onBookingCreated(booking);
@@ -756,7 +777,7 @@ class _BookingSummary extends StatelessWidget {
           _SummaryRow(label: 'Time', value: time),
           _SummaryRow(label: 'Vehicle', value: vehicle),
           _SummaryRow(label: 'Address', value: address),
-          _SummaryRow(label: 'Total', value: '\$${total ?? service.price}', bold: true),
+          _SummaryRow(label: 'Total', value: '₹${total ?? service.price}', bold: true),
         ],
       ),
     );
@@ -782,14 +803,14 @@ class _PricingSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          _SummaryRow(label: 'Package', value: '\$${pricing.packagePrice}'),
-          _SummaryRow(label: 'Service fee', value: '\$${pricing.additionalCharges}'),
+          _SummaryRow(label: 'Package', value: '₹${pricing.packagePrice}'),
+          _SummaryRow(label: 'Service fee', value: '₹${pricing.additionalCharges}'),
           _SummaryRow(
             label: 'Discount',
-            value: pricing.discount > 0 ? '-\$${pricing.discount}' : '\$0',
+            value: pricing.discount > 0 ? '-₹${pricing.discount}' : '₹0',
           ),
           const Divider(height: AppSpacing.lg),
-          _SummaryRow(label: 'Final payable', value: '\$${pricing.total}', bold: true),
+          _SummaryRow(label: 'Final payable', value: '₹${pricing.total}', bold: true),
           if (pricing.couponCode != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(

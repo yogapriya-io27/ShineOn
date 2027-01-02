@@ -1,4 +1,4 @@
-import 'package:shineon_car_wash/models/car_wash_service.dart';
+﻿import 'package:shineon_car_wash/models/car_wash_service.dart';
 
 /// Backend contract for loading ShineOn service catalog data.
 abstract class ServiceBackend {
@@ -18,7 +18,7 @@ class LocalServiceBackend implements ServiceBackend {
       category: 'Exterior',
       description:
           'A speedy exterior wash and dry for a fresh everyday shine.',
-      price: 15,
+      price: 399,
       durationMinutes: 20,
       imageUrl:
           'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=1200&q=80',
@@ -45,7 +45,7 @@ class LocalServiceBackend implements ServiceBackend {
       category: 'Express',
       description:
           'Exterior wash, wheels, and hand dry — the perfect quick refresh.',
-      price: 25,
+      price: 699,
       durationMinutes: 35,
       imageUrl:
           'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1200&q=80',
@@ -73,7 +73,7 @@ class LocalServiceBackend implements ServiceBackend {
       category: 'Full detail',
       description:
           'A full interior and exterior refresh that leaves your car feeling new.',
-      price: 55,
+      price: 1499,
       durationMinutes: 75,
       imageUrl:
           'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=80',
