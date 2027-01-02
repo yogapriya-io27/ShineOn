@@ -13,6 +13,9 @@ class WashBooking {
     this.discount = 0,
     this.totalAmount = 0,
     this.couponCode,
+    this.paymentStatus = 'Pending',
+    this.paymentMethod,
+    this.paymentId,
   });
 
   final String confirmationCode;
@@ -26,4 +29,7 @@ class WashBooking {
   final int discount;
   final int totalAmount;
   final String? couponCode;
+  final String paymentStatus;
+  final String? paymentMethod;
+  final String? paymentId;
 }

@@ -11,23 +11,14 @@ class BookingConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
     ];
+    final isPaid = booking.paymentStatus.toLowerCase().contains('paid');
 
     return Scaffold(
       body: AppPage(
-        maxWidth: 600,
+        maxWidth: 640,
         child: Column(
           children: [
             Expanded(
@@ -44,7 +35,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     AppBadge(
-                      label: 'CONFIRMED • ${booking.confirmationCode}',
+                      label: 'BOOKING CONFIRMED',
                       backgroundColor: AppColors.successLight,
                       foregroundColor: AppColors.success,
                       icon: Icons.verified_rounded,
@@ -57,7 +48,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'We can’t wait to see you and your ride.',
+                      'Your ShineOn doorstep wash is scheduled.',
                       style: Theme.of(context).textTheme.bodyLarge,
                       textAlign: TextAlign.center,
                     ),
@@ -66,28 +57,26 @@ class BookingConfirmationScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         children: [
-                          _DetailRow(
-                            label: 'Confirmation',
-                            value: booking.confirmationCode,
-                          ),
-                          _DetailRow(
-                            label: 'Service',
-                            value: booking.service.name,
-                          ),
+                          _DetailRow(label: 'Booking ID', value: booking.confirmationCode),
+                          _DetailRow(label: 'Package', value: booking.service.name),
+                          _DetailRow(label: 'Vehicle', value: booking.vehicle),
+                          _DetailRow(label: 'Address', value: booking.address.isEmpty ? 'To be confirmed' : booking.address),
                           _DetailRow(
                             label: 'Date',
-                            value:
-                                '${months[booking.date.month - 1]} ${booking.date.day}, ${booking.date.year}',
+                            value: '${months[booking.date.month - 1]} ${booking.date.day}, ${booking.date.year}',
                           ),
                           _DetailRow(label: 'Time', value: booking.timeSlot),
-                          _DetailRow(label: 'Vehicle', value: booking.vehicle),
-                          if (booking.address.isNotEmpty)
-                            _DetailRow(label: 'Address', value: booking.address),
+                          _DetailRow(
+                            label: 'Payment status',
+                            value: booking.paymentStatus,
+                            valueColor: isPaid ? AppColors.success : AppColors.deepBlue,
+                          ),
+                          if (booking.paymentMethod != null)
+                            _DetailRow(label: 'Payment method', value: booking.paymentMethod!),
+                          if (booking.paymentId != null)
+                            _DetailRow(label: 'Payment ref', value: booking.paymentId!),
                           if (booking.discount > 0)
-                            _DetailRow(
-                              label: 'Discount',
-                              value: '-₹${booking.discount}',
-                            ),
+                            _DetailRow(label: 'Discount', value: '-₹${booking.discount}'),
                           _DetailRow(
                             label: 'Total paid',
                             value: '₹${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price}',
@@ -95,6 +84,12 @@ class BookingConfirmationScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'A copy of this booking is saved to your account.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -119,11 +114,13 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.isLast = false,
+    this.valueColor,
   });
 
   final String label;
   final String value;
   final bool isLast;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -140,8 +137,8 @@ class _DetailRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: AppColors.deepBlue,
+              style: TextStyle(
+                color: valueColor ?? AppColors.deepBlue,
                 fontWeight: FontWeight.w700,
               ),
             ),

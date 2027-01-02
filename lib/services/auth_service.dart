@@ -505,6 +505,7 @@ class LocalAuthBackend implements AuthBackend {
   }
 
   /// Exposed for the local gateway adapter to create a verifiable response.
+  @override
   String createGatewaySignature({
     required String orderId,
     required String paymentId,
@@ -591,6 +592,14 @@ class LocalAuthBackend implements AuthBackend {
         AuthErrorCode.invalidInput,
         'This time slot is fully booked. Please choose another available slot.',
       );
+    }
+
+    // Prevent duplicate booking submissions.
+    final alreadyExists = stored.account.bookings.any(
+      (b) => b.confirmationCode == booking.confirmationCode,
+    );
+    if (alreadyExists) {
+      return stored.account;
     }
 
     // Verify final pricing on backend to prevent incorrect payment amounts.
@@ -964,6 +973,9 @@ class _StoredUser {
                   'discount': b.discount,
                   'totalAmount': b.totalAmount,
                   'couponCode': b.couponCode,
+                  'paymentStatus': b.paymentStatus,
+                  'paymentMethod': b.paymentMethod,
+                  'paymentId': b.paymentId,
                   'service': b.service.toJson(),
                 },
               )
@@ -1002,6 +1014,9 @@ class _StoredUser {
             discount: (b['discount'] as num?)?.toInt() ?? 0,
             totalAmount: (b['totalAmount'] as num?)?.toInt() ?? 0,
             couponCode: b['couponCode'] as String?,
+            paymentStatus: b['paymentStatus'] as String? ?? 'Pending',
+            paymentMethod: b['paymentMethod'] as String?,
+            paymentId: b['paymentId'] as String?,
             service: CarWashService.fromJson(serviceJson),
           ),
         );

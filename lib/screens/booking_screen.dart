@@ -600,25 +600,16 @@ class _BookingScreenState extends State<BookingScreen> {
       _showValidationError(e.message);
       return;
     }
+    if (!mounted) return;
 
-    final booking = WashBooking(
-      confirmationCode: 'SO${DateTime.now().millisecondsSinceEpoch % 1000000}',
-      service: service,
-      date: _selectedDate,
-      timeSlot: selectedTime,
-      vehicle: _resolveVehicleLabel(savedVehicles),
-      address: _resolveAddressLabel(savedAddresses),
-      packagePrice: pricing.packagePrice,
-      additionalCharges: pricing.additionalCharges,
-      discount: pricing.discount,
-      totalAmount: pricing.total,
-      couponCode: pricing.couponCode,
-    );
+    final confirmationCode =
+        'SO${DateTime.now().millisecondsSinceEpoch % 1000000}';
 
     setState(() => _isSubmitting = true);
     try {
+      PaymentOrder? paid;
       if (widget.session?.isAuthenticated == true) {
-        final paid = await Navigator.of(context).push<PaymentOrder>(
+        paid = await Navigator.of(context).push<PaymentOrder>(
           MaterialPageRoute<PaymentOrder>(
             builder: (_) => PaymentScreen(
               session: widget.session!,
@@ -633,10 +624,37 @@ class _BookingScreenState extends State<BookingScreen> {
           _showValidationError('Payment not completed. Your booking was not confirmed.');
           return;
         }
+      }
+
+      final booking = WashBooking(
+        confirmationCode: confirmationCode,
+        service: service,
+        date: _selectedDate,
+        timeSlot: selectedTime,
+        vehicle: _resolveVehicleLabel(savedVehicles),
+        address: _resolveAddressLabel(savedAddresses),
+        packagePrice: pricing.packagePrice,
+        additionalCharges: pricing.additionalCharges,
+        discount: pricing.discount,
+        totalAmount: pricing.total,
+        couponCode: pricing.couponCode,
+        paymentStatus: paid?.status == PaymentStatus.success ? 'Paid (Verified)' : 'Pay at service',
+        paymentMethod: paid == null ? null : _paymentMethodLabel(paid),
+        paymentId: paid?.orderId,
+      );
+
+      if (widget.session?.isAuthenticated == true) {
         await widget.session!.addBooking(booking);
       } else {
         widget.onBookingCreated(booking);
       }
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(
+          builder: (_) => BookingConfirmationScreen(booking: booking),
+        ),
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -649,13 +667,11 @@ class _BookingScreenState extends State<BookingScreen> {
       _showValidationError('Unable to confirm booking. Please try again.');
       return;
     }
+  }
 
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement<void, void>(
-      MaterialPageRoute<void>(
-        builder: (_) => BookingConfirmationScreen(booking: booking),
-      ),
-    );
+  String _paymentMethodLabel(PaymentOrder order) {
+    // Payment method is recorded at verification time; show INR gateway label.
+    return 'Online payment (INR)';
   }
 
   void _showValidationError(String message) {
