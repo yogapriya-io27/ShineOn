@@ -100,6 +100,7 @@ class _MainShellState extends State<MainShell> {
       BookingsScreen(
         bookings: _bookings,
         onBookNow: () => _openBooking(),
+        onRebook: (service) => _openBooking(service: service),
         session: widget.session,
       ),
       ProfileScreen(session: widget.session),
