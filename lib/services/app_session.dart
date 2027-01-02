@@ -128,6 +128,28 @@ class AppSession extends ChangeNotifier {
     );
   }
 
+  Future<void> updateProfile({required String name, required String phone}) async {
+    final user = _requireCurrentUser('update your profile');
+    _currentUser = await _authBackend.updateProfile(
+      userId: user.id,
+      name: name,
+      phone: phone,
+    );
+    notifyListeners();
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _requireCurrentUser('change your password');
+    await _authBackend.changePassword(
+      userId: user.id,
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
   Future<void> addBooking(WashBooking booking) async {
     final user = _currentUser;
     if (user == null) return;

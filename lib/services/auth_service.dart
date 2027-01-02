@@ -93,6 +93,18 @@ abstract class AuthBackend {
     required String newPassword,
   });
 
+  Future<CustomerAccount> updateProfile({
+    required String userId,
+    required String name,
+    required String phone,
+  });
+
+  Future<void> changePassword({
+    required String userId,
+    required String currentPassword,
+    required String newPassword,
+  });
+
   Future<CustomerAccount> addVehicle({
     required String userId,
     required Vehicle vehicle,
@@ -569,6 +581,67 @@ class LocalAuthBackend implements AuthBackend {
       if (hour != 12) hour += 12;
     }
     return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
+  @override
+  Future<CustomerAccount> updateProfile({
+    required String userId,
+    required String name,
+    required String phone,
+  }) async {
+    await Future<void>.value();
+    final stored = _requireUser(userId);
+    final cleanName = name.trim();
+    final cleanPhone = normalizePhone(phone);
+    if (cleanName.length < 2 || cleanPhone.length < 7) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Please provide a valid name and phone number.',
+      );
+    }
+    final existingPhoneOwner = _idByPhone[cleanPhone];
+    if (existingPhoneOwner != null && existingPhoneOwner != userId) {
+      throw const AuthException(
+        AuthErrorCode.duplicatePhone,
+        'This phone number is already registered to another ShineOn account.',
+      );
+    }
+    final oldPhone = normalizePhone(stored.account.phone);
+    _idByPhone.remove(oldPhone);
+    _idByPhone[cleanPhone] = userId;
+    final updated = stored.account.copyWith(name: cleanName, phone: phone.trim());
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
+  Future<void> changePassword({
+    required String userId,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await Future<void>.value();
+    final stored = _requireUser(userId);
+    final currentHash = _hashPassword(currentPassword, stored.salt);
+    if (!_constantTimeEquals(currentHash, stored.passwordHash)) {
+      throw const AuthException(
+        AuthErrorCode.invalidCredentials,
+        'Current password is incorrect.',
+      );
+    }
+    if (!_isStrongPassword(newPassword)) {
+      throw const AuthException(
+        AuthErrorCode.weakPassword,
+        'New password must be at least 8 characters and include both a letter and a number.',
+      );
+    }
+    final newSalt = _generateSalt();
+    final newHash = _hashPassword(newPassword, newSalt);
+    _usersById[userId] = _StoredUser(
+      account: stored.account,
+      salt: newSalt,
+      passwordHash: newHash,
+    );
+    await _persistState();
   }
 
   @override
