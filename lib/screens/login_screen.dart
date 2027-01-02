@@ -1,4 +1,5 @@
 ﻿import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/screens/admin_dashboard_screen.dart';
 import 'package:shineon_car_wash/screens/forgot_password_screen.dart';
 import 'package:shineon_car_wash/screens/main_shell.dart';
 import 'package:shineon_car_wash/screens/register_screen.dart';
@@ -71,9 +72,12 @@ class _LoginScreenState extends State<LoginScreen> {
         rememberMe: _rememberMe,
       );
       if (!mounted) return;
+      final isAdmin = widget.session.currentUser?.isAdmin == true;
       Navigator.of(context).pushAndRemoveUntil<void>(
         MaterialPageRoute<void>(
-          builder: (_) => MainShell(session: widget.session),
+          builder: (_) => isAdmin
+              ? AdminDashboardScreen(session: widget.session)
+              : MainShell(session: widget.session),
         ),
         (_) => false,
       );

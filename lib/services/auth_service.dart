@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:shineon_car_wash/models/app_notification.dart';
@@ -78,6 +78,18 @@ abstract class AuthBackend {
     required String message,
   });
   Future<List<SupportRequest>> getSupportRequests(String userId);
+
+  // Admin-only operations (caller must be authorised admin).
+  Future<List<CustomerAccount>> adminListCustomers(String adminUserId);
+  Future<List<WashBooking>> adminListAllBookings(String adminUserId);
+  Future<List<PaymentOrder>> adminListPaymentRecords(String adminUserId);
+  Future<Map<String, dynamic>> adminBusinessStats(String adminUserId);
+  Future<CustomerAccount> adminUpdateBookingStatus({
+    required String adminUserId,
+    required String customerUserId,
+    required String confirmationCode,
+    required String status,
+  });
 
   Future<PaymentOrder> createPaymentOrder({
     required String userId,
@@ -809,8 +821,11 @@ class LocalAuthBackend implements AuthBackend {
       );
     }
 
+    final bookingWithOwner =
+        booking.customerId.isEmpty ? booking.copyWith(customerId: userId) : booking;
+
     final updatedAccount = stored.account.copyWith(
-      bookings: [booking, ...stored.account.bookings],
+      bookings: [bookingWithOwner, ...stored.account.bookings],
     );
     _usersById[userId] = _StoredUser(
       account: updatedAccount,
@@ -820,17 +835,17 @@ class LocalAuthBackend implements AuthBackend {
     await _notify(
       userId: userId,
       title: 'Booking confirmed',
-      message: 'Your ${booking.service.name} booking (${booking.confirmationCode}) is confirmed for ${booking.timeSlot}.',
+      message: 'Your ${bookingWithOwner.service.name} booking (${bookingWithOwner.confirmationCode}) is confirmed for ${bookingWithOwner.timeSlot}.',
       type: 'confirmation',
-      bookingId: booking.confirmationCode,
+      bookingId: bookingWithOwner.confirmationCode,
     );
-    if (booking.paymentStatus.toLowerCase().contains('paid')) {
+    if (bookingWithOwner.paymentStatus.toLowerCase().contains('paid')) {
       await _notify(
         userId: userId,
         title: 'Payment received',
-        message: 'Payment of ₹${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price} was verified for ${booking.confirmationCode}.',
+        message: 'Payment of ₹${bookingWithOwner.totalAmount > 0 ? bookingWithOwner.totalAmount : bookingWithOwner.service.price} was verified for ${bookingWithOwner.confirmationCode}.',
         type: 'payment',
-        bookingId: booking.confirmationCode,
+        bookingId: bookingWithOwner.confirmationCode,
       );
     }
     await _persistState();
@@ -844,7 +859,7 @@ class LocalAuthBackend implements AuthBackend {
     required String status,
   }) async {
     final stored = _requireUser(userId);
-    const allowed = {'Pending', 'Confirmed', 'Assigned', 'In Progress', 'Completed'};
+    const allowed = {'Pending', 'Confirmed', 'Assigned', 'In Progress', 'Completed', 'Cancelled'};
     if (!allowed.contains(status)) {
       throw const AuthException(
         AuthErrorCode.invalidInput,
@@ -1063,6 +1078,111 @@ class LocalAuthBackend implements AuthBackend {
     return stored;
   }
 
+  _StoredUser _requireAdmin(String userId) {
+    final stored = _requireUser(userId);
+    if (!stored.account.isAdmin) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Admin access required.',
+      );
+    }
+    return stored;
+  }
+
+  @override
+  Future<List<CustomerAccount>> adminListCustomers(String adminUserId) async {
+    await Future<void>.value();
+    _requireAdmin(adminUserId);
+    final customers = _usersById.values
+        .map((u) => u.account)
+        .where((a) => !a.isAdmin)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List<CustomerAccount>.unmodifiable(customers);
+  }
+
+  @override
+  Future<List<WashBooking>> adminListAllBookings(String adminUserId) async {
+    await Future<void>.value();
+    _requireAdmin(adminUserId);
+    final all = <WashBooking>[];
+    for (final u in _usersById.values) {
+      if (u.account.isAdmin) continue;
+      all.addAll(u.account.bookings);
+    }
+    all.sort((a, b) => b.date.compareTo(a.date));
+    return List<WashBooking>.unmodifiable(all);
+  }
+
+  @override
+  Future<List<PaymentOrder>> adminListPaymentRecords(String adminUserId) async {
+    await Future<void>.value();
+    _requireAdmin(adminUserId);
+    final records = _paymentsByOrderId.entries
+        .map((e) => PaymentOrder(
+              orderId: e.key,
+              amountInr: e.value.amountInr,
+              currency: 'INR',
+              description: 'ShineOn booking payment',
+              status: e.value.status,
+            ))
+        .toList()
+      ..sort((a, b) => b.orderId.compareTo(a.orderId));
+    return List<PaymentOrder>.unmodifiable(records);
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminBusinessStats(String adminUserId) async {
+    await Future<void>.value();
+    _requireAdmin(adminUserId);
+    final customers = _usersById.values.where((u) => !u.account.isAdmin).toList();
+    final bookings = <WashBooking>[];
+    for (final c in customers) {
+      bookings.addAll(c.account.bookings);
+    }
+    final completed = bookings.where((b) => b.status == 'Completed').length;
+    final upcoming = bookings.where((b) => b.status != 'Completed' && b.status != 'Cancelled').length;
+    final cancelled = bookings.where((b) => b.status == 'Cancelled').length;
+    final revenue = bookings
+        .where((b) => b.paymentStatus.toLowerCase().contains('paid'))
+        .fold<int>(0, (sum, b) => sum + (b.totalAmount > 0 ? b.totalAmount : b.service.price));
+    final paidPayments = _paymentsByOrderId.values.where((p) => p.status == PaymentStatus.success).length;
+    return <String, dynamic>{
+      'customers': customers.length,
+      'bookings': bookings.length,
+      'upcoming': upcoming,
+      'completed': completed,
+      'cancelled': cancelled,
+      'revenueInr': revenue,
+      'paidPayments': paidPayments,
+    };
+  }
+
+  @override
+  Future<CustomerAccount> adminUpdateBookingStatus({
+    required String adminUserId,
+    required String customerUserId,
+    required String confirmationCode,
+    required String status,
+  }) async {
+    _requireAdmin(adminUserId);
+    var ownerId = customerUserId;
+    if (ownerId.isEmpty) {
+      for (final entry in _usersById.entries) {
+        if (entry.value.account.bookings.any((b) => b.confirmationCode == confirmationCode)) {
+          ownerId = entry.key;
+          break;
+        }
+      }
+    }
+    // Reuse normal validation/update path; it also notifies the customer.
+    return updateBookingStatus(
+      userId: ownerId,
+      confirmationCode: confirmationCode,
+      status: status,
+    );
+  }
+
   Future<CustomerAccount> _saveAccount(
     String userId,
     CustomerAccount updatedAccount,
@@ -1121,19 +1241,26 @@ class LocalAuthBackend implements AuthBackend {
 
   void _restoreFromStore() {
     final raw = _store?.authStateJson;
-    if (raw == null || raw.isEmpty) return;
+    if (raw == null || raw.isEmpty) {
+      _ensureAdminSeeded();
+      return;
+    }
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
+      if (decoded is! Map<String, dynamic>) {
+        _ensureAdminSeeded();
+        return;
+      }
       final users = decoded['users'];
-      if (users is! List) return;
-      for (final item in users) {
-        if (item is! Map<String, dynamic>) continue;
-        final stored = _StoredUser.fromJson(item);
-        if (stored == null) continue;
-        _usersById[stored.account.id] = stored;
-        _idByEmail[normalizeEmail(stored.account.email)] = stored.account.id;
-        _idByPhone[normalizePhone(stored.account.phone)] = stored.account.id;
+      if (users is List) {
+        for (final item in users) {
+          if (item is! Map<String, dynamic>) continue;
+          final stored = _StoredUser.fromJson(item);
+          if (stored == null) continue;
+          _usersById[stored.account.id] = stored;
+          _idByEmail[normalizeEmail(stored.account.email)] = stored.account.id;
+          _idByPhone[normalizePhone(stored.account.phone)] = stored.account.id;
+        }
       }
       final notificationsRaw = decoded['notifications'];
       if (notificationsRaw is Map<String, dynamic>) {
@@ -1159,6 +1286,30 @@ class LocalAuthBackend implements AuthBackend {
     } catch (_) {
       // Ignore corrupted local state and start fresh.
     }
+    _ensureAdminSeeded();
+  }
+
+  void _ensureAdminSeeded() {
+    const adminEmail = 'admin@shineon.com';
+    final key = normalizeEmail(adminEmail);
+    if (_idByEmail.containsKey(key)) return;
+    _counter++;
+    final id = 'adm_$_counter';
+    final salt = _generateSalt();
+    final passwordHash = _hashPassword('Admin@123', salt);
+    final account = CustomerAccount(
+      id: id,
+      name: 'ShineOn Admin',
+      email: adminEmail,
+      phone: '+910000000000',
+      createdAt: DateTime.now(),
+      role: 'admin',
+    );
+    _usersById[id] = _StoredUser(account: account, salt: salt, passwordHash: passwordHash);
+    _idByEmail[key] = id;
+    _idByPhone[normalizePhone(account.phone)] = id;
+    // Persist so admin is available on next launch.
+    _persistState();
   }
 
   Future<void> _persistState() async {
@@ -1251,6 +1402,7 @@ class _StoredUser {
           'email': account.email,
           'phone': account.phone,
           'createdAt': account.createdAt.toIso8601String(),
+          'role': account.role,
           'bookings': account.bookings
               .map(
                 (b) => {
@@ -1268,6 +1420,7 @@ class _StoredUser {
                   'paymentMethod': b.paymentMethod,
                   'paymentId': b.paymentId,
                   'status': b.status,
+                  'customerId': b.customerId,
                   'service': b.service.toJson(),
                 },
               )
@@ -1310,6 +1463,7 @@ class _StoredUser {
             paymentMethod: b['paymentMethod'] as String?,
             paymentId: b['paymentId'] as String?,
             status: b['status'] as String? ?? 'Confirmed',
+            customerId: b['customerId'] as String? ?? '',
             service: CarWashService.fromJson(serviceJson),
           ),
         );
@@ -1362,6 +1516,7 @@ class _StoredUser {
         email: accountJson['email'] as String? ?? '',
         phone: accountJson['phone'] as String? ?? '',
         createdAt: createdAt,
+        role: accountJson['role'] as String? ?? 'customer',
         bookings: bookings,
         vehicles: vehicles,
         addresses: addresses,

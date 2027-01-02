@@ -10,6 +10,7 @@ import 'package:shineon_car_wash/models/support_request.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
+import 'package:shineon_car_wash/services/service_catalog.dart';
 import 'package:shineon_car_wash/services/session_store.dart';
 
 /// Holds onboarding and authenticated customer session state.
@@ -228,6 +229,66 @@ class AppSession extends ChangeNotifier {
   Future<List<SupportRequest>> getSupportRequests() async {
     final user = _requireCurrentUser('view support requests');
     return _authBackend.getSupportRequests(user.id);
+  }
+
+  // ---- Admin-only (role-guarded) ----
+  void _requireAdmin() {
+    final user = _requireCurrentUser('access admin features');
+    if (!user.isAdmin) {
+      throw const AuthException(AuthErrorCode.invalidInput, 'Admin access required.');
+    }
+  }
+
+  Future<List<CustomerAccount>> adminListCustomers() async {
+    _requireAdmin();
+    return _authBackend.adminListCustomers(_currentUser!.id);
+  }
+
+  Future<List<WashBooking>> adminListAllBookings() async {
+    _requireAdmin();
+    return _authBackend.adminListAllBookings(_currentUser!.id);
+  }
+
+  Future<List<PaymentOrder>> adminListPaymentRecords() async {
+    _requireAdmin();
+    return _authBackend.adminListPaymentRecords(_currentUser!.id);
+  }
+
+  Future<Map<String, dynamic>> adminBusinessStats() async {
+    _requireAdmin();
+    return _authBackend.adminBusinessStats(_currentUser!.id);
+  }
+
+  Future<void> adminUpdateBookingStatus({
+    required String customerUserId,
+    required String confirmationCode,
+    required String status,
+  }) async {
+    _requireAdmin();
+    await _authBackend.adminUpdateBookingStatus(
+      adminUserId: _currentUser!.id,
+      customerUserId: customerUserId,
+      confirmationCode: confirmationCode,
+      status: status,
+    );
+    notifyListeners();
+  }
+
+  Future<List<CarWashService>> adminFetchServices() async {
+    _requireAdmin();
+    return defaultServiceBackend.fetchServices();
+  }
+
+  Future<void> adminUpsertService(CarWashService service) async {
+    _requireAdmin();
+    await defaultServiceBackend.upsertService(service);
+    notifyListeners();
+  }
+
+  Future<void> adminDeleteService(String serviceId) async {
+    _requireAdmin();
+    await defaultServiceBackend.deleteService(serviceId);
+    notifyListeners();
   }
 
   Future<List<BookingSlotAvailability>> getAvailability({

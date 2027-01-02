@@ -3,21 +3,22 @@
 /// Backend contract for loading ShineOn service catalog data.
 abstract class ServiceBackend {
   Future<List<CarWashService>> fetchServices();
+  Future<CarWashService> upsertService(CarWashService service);
+  Future<void> deleteService(String serviceId);
 }
 
 /// Local backend implementation serving the managed service catalog.
 ///
 /// Replace with a remote HTTP/Firebase/Supabase backend in production.
 class LocalServiceBackend implements ServiceBackend {
-  const LocalServiceBackend();
+  LocalServiceBackend();
 
-  static const List<CarWashService> _records = <CarWashService>[
-    CarWashService(
+  final List<CarWashService> _records = <CarWashService>[
+    const CarWashService(
       id: 'quick-rinse',
       name: 'Quick Rinse',
       category: 'Exterior',
-      description:
-          'A speedy exterior wash and dry for a fresh everyday shine.',
+      description: 'A speedy exterior wash and dry for a fresh everyday shine.',
       price: 399,
       durationMinutes: 20,
       imageUrl:
@@ -39,12 +40,12 @@ class LocalServiceBackend implements ServiceBackend {
         'Wax or polish treatment',
       ],
     ),
-    CarWashService(
+    const CarWashService(
       id: 'shine-and-go',
       name: 'Shine & Go',
       category: 'Express',
       description:
-          'Exterior wash, wheels, and hand dry — the perfect quick refresh.',
+          'Exterior wash, wheels, and hand dry - the perfect quick refresh.',
       price: 699,
       durationMinutes: 35,
       imageUrl:
@@ -67,7 +68,7 @@ class LocalServiceBackend implements ServiceBackend {
         'Engine bay cleaning',
       ],
     ),
-    CarWashService(
+    const CarWashService(
       id: 'complete-detail',
       name: 'Complete Detail',
       category: 'Full detail',
@@ -100,10 +101,27 @@ class LocalServiceBackend implements ServiceBackend {
 
   @override
   Future<List<CarWashService>> fetchServices() async {
-    // Simulate a backend/network request.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
     return List<CarWashService>.unmodifiable(_records);
+  }
+
+  @override
+  Future<CarWashService> upsertService(CarWashService service) async {
+    await Future<void>.value();
+    final idx = _records.indexWhere((s) => s.id == service.id);
+    if (idx >= 0) {
+      _records[idx] = service;
+    } else {
+      _records.add(service);
+    }
+    return service;
+  }
+
+  @override
+  Future<void> deleteService(String serviceId) async {
+    await Future<void>.value();
+    _records.removeWhere((s) => s.id == serviceId);
   }
 }
 
-const ServiceBackend defaultServiceBackend = LocalServiceBackend();
+final ServiceBackend defaultServiceBackend = LocalServiceBackend();

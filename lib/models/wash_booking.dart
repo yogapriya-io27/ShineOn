@@ -1,4 +1,4 @@
-import 'package:shineon_car_wash/models/car_wash_service.dart';
+﻿import 'package:shineon_car_wash/models/car_wash_service.dart';
 
 class WashBooking {
   const WashBooking({
@@ -8,6 +8,7 @@ class WashBooking {
     required this.timeSlot,
     required this.vehicle,
     this.address = '',
+    this.customerId = '',
     this.packagePrice = 0,
     this.additionalCharges = 0,
     this.discount = 0,
@@ -25,6 +26,7 @@ class WashBooking {
   final String timeSlot;
   final String vehicle;
   final String address;
+  final String customerId;
   final int packagePrice;
   final int additionalCharges;
   final int discount;
@@ -35,7 +37,7 @@ class WashBooking {
   final String? paymentId;
   final String status;
 
-  WashBooking copyWith({String? status}) {
+  WashBooking copyWith({String? status, String? customerId}) {
     return WashBooking(
       confirmationCode: confirmationCode,
       service: service,
@@ -43,6 +45,7 @@ class WashBooking {
       timeSlot: timeSlot,
       vehicle: vehicle,
       address: address,
+      customerId: customerId ?? this.customerId,
       packagePrice: packagePrice,
       additionalCharges: additionalCharges,
       discount: discount,

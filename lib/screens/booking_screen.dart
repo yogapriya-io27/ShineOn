@@ -19,14 +19,14 @@ class BookingScreen extends StatefulWidget {
   const BookingScreen({
     required this.onBookingCreated,
     this.initialService,
-    this.serviceBackend = defaultServiceBackend,
+    this.serviceBackend,
     this.session,
     super.key,
   });
 
   final ValueChanged<WashBooking> onBookingCreated;
   final CarWashService? initialService;
-  final ServiceBackend serviceBackend;
+  final ServiceBackend? serviceBackend;
   final AppSession? session;
 
   @override
@@ -86,7 +86,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Future<void> _loadServices() async {
     try {
-      final services = await widget.serviceBackend.fetchServices();
+      final services = await (widget.serviceBackend ?? defaultServiceBackend).fetchServices();
       if (!mounted) return;
       setState(() {
         _services = services;
@@ -633,6 +633,7 @@ class _BookingScreenState extends State<BookingScreen> {
         timeSlot: selectedTime,
         vehicle: _resolveVehicleLabel(savedVehicles),
         address: _resolveAddressLabel(savedAddresses),
+        customerId: widget.session?.currentUser?.id ?? '',
         packagePrice: pricing.packagePrice,
         additionalCharges: pricing.additionalCharges,
         discount: pricing.discount,

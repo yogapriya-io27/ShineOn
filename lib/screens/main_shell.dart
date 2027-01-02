@@ -13,12 +13,12 @@ import 'package:shineon_car_wash/utils/app_theme.dart';
 class MainShell extends StatefulWidget {
   const MainShell({
     this.session,
-    this.serviceBackend = defaultServiceBackend,
+    this.serviceBackend,
     super.key,
   });
 
   final AppSession? session;
-  final ServiceBackend serviceBackend;
+  final ServiceBackend? serviceBackend;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -48,7 +48,7 @@ class _MainShellState extends State<MainShell> {
       _servicesError = null;
     });
     try {
-      final services = await widget.serviceBackend.fetchServices();
+      final services = await (widget.serviceBackend ?? defaultServiceBackend).fetchServices();
       if (!mounted) return;
       setState(() {
         _services = services;

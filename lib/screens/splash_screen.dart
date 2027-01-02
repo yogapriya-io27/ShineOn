@@ -1,4 +1,5 @@
 ﻿import 'package:material_ui/material_ui.dart';
+import 'package:shineon_car_wash/screens/admin_dashboard_screen.dart';
 import 'package:shineon_car_wash/screens/login_screen.dart';
 import 'package:shineon_car_wash/screens/main_shell.dart';
 import 'package:shineon_car_wash/screens/onboarding_screen.dart';
@@ -101,6 +102,9 @@ class _SplashScreenState extends State<SplashScreen>
     }
     if (!widget.session.isAuthenticated) {
       return LoginScreen(session: widget.session);
+    }
+    if (widget.session.currentUser?.isAdmin == true) {
+      return AdminDashboardScreen(session: widget.session);
     }
     return MainShell(session: widget.session);
   }

@@ -13,6 +13,7 @@ class CustomerAccount {
     required this.email,
     required this.phone,
     required this.createdAt,
+    this.role = 'customer',
     this.bookings = const [],
     this.vehicles = const [],
     this.addresses = const [],
@@ -25,11 +26,14 @@ class CustomerAccount {
   final String email;
   final String phone;
   final DateTime createdAt;
+  final String role; // 'customer' | 'admin'
   final List<WashBooking> bookings;
   final List<Vehicle> vehicles;
   final List<ServiceAddress> addresses;
   final String? selectedAddressId;
   final String? preferredLocation;
+
+  bool get isAdmin => role == 'admin';
 
   ServiceAddress? get selectedAddress {
     for (final address in addresses) {
@@ -54,6 +58,7 @@ class CustomerAccount {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       createdAt: createdAt,
+      role: role,
       bookings: bookings ?? this.bookings,
       vehicles: vehicles ?? this.vehicles,
       addresses: addresses ?? this.addresses,
