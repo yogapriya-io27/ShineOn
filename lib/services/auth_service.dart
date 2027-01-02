@@ -781,6 +781,12 @@ class LocalAuthBackend implements AuthBackend {
         'Your session could not be verified. Please sign in again.',
       );
     }
+    if (booking.customerId.isNotEmpty && booking.customerId != userId) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Booking does not belong to the authenticated customer.',
+      );
+    }
 
     final slotDateTime = _slotDateTime(booking.date, booking.timeSlot);
     if (slotDateTime != null && slotDateTime.isBefore(DateTime.now())) {
@@ -1251,6 +1257,13 @@ class LocalAuthBackend implements AuthBackend {
         _ensureAdminSeeded();
         return;
       }
+      // Fresh-database policy: only load data from the current schema.
+      final version = decoded['schemaVersion'];
+      if (version != _schemaVersion) {
+        _ensureAdminSeeded();
+        _persistState(); // replace stale/legacy data with fresh schema
+        return;
+      }
       final users = decoded['users'];
       if (users is List) {
         for (final item in users) {
@@ -1312,10 +1325,13 @@ class LocalAuthBackend implements AuthBackend {
     _persistState();
   }
 
+  static const int _schemaVersion = 2;
+
   Future<void> _persistState() async {
     final store = _store;
     if (store == null) return;
     final payload = <String, dynamic>{
+      'schemaVersion': _schemaVersion,
       'users': _usersById.values.map((u) => u.toJson()).toList(),
       'notifications': _notificationsByUserId.map(
         (userId, items) => MapEntry(userId, items.map((n) => n.toJson()).toList()),
