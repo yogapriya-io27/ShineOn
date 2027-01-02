@@ -6,6 +6,7 @@ import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/payment.dart';
 import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
+import 'package:shineon_car_wash/models/support_request.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
@@ -206,6 +207,27 @@ class AppSession extends ChangeNotifier {
     if (user == null) return 0;
     final items = await _authBackend.getNotifications(user.id);
     return items.where((n) => !n.isRead).length;
+  }
+
+  Future<SupportRequest> submitSupportRequest({
+    required String type,
+    required String subject,
+    required String message,
+  }) async {
+    final user = _requireCurrentUser('contact support');
+    final req = await _authBackend.submitSupportRequest(
+      userId: user.id,
+      type: type,
+      subject: subject,
+      message: message,
+    );
+    notifyListeners();
+    return req;
+  }
+
+  Future<List<SupportRequest>> getSupportRequests() async {
+    final user = _requireCurrentUser('view support requests');
+    return _authBackend.getSupportRequests(user.id);
   }
 
   Future<List<BookingSlotAvailability>> getAvailability({

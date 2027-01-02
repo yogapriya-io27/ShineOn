@@ -4,6 +4,7 @@ import 'package:shineon_car_wash/screens/addresses_screen.dart';
 import 'package:shineon_car_wash/screens/login_screen.dart';
 import 'package:shineon_car_wash/screens/notifications_screen.dart';
 import 'package:shineon_car_wash/screens/register_screen.dart';
+import 'package:shineon_car_wash/screens/support_screen.dart';
 import 'package:shineon_car_wash/screens/vehicles_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/services/auth_service.dart';
@@ -297,10 +298,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           ),
           const SizedBox(height: AppSpacing.md),
-          const _ProfileOption(
+          _ProfileOption(
             icon: Icons.help_outline_rounded,
             title: 'Help & support',
-            subtitle: 'We’re happy to help',
+            subtitle: 'FAQs, contact & support requests',
+            onTap: () {
+              if (session == null) return;
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => SupportScreen(session: session!)),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           const _ProfileOption(

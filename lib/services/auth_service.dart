@@ -8,6 +8,7 @@ import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/models/payment.dart';
 import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
+import 'package:shineon_car_wash/models/support_request.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
 import 'package:shineon_car_wash/services/session_store.dart';
@@ -69,6 +70,14 @@ abstract class AuthBackend {
   Future<List<AppNotification>> getNotifications(String userId);
   Future<void> markNotificationRead({required String userId, required String notificationId});
   Future<void> markAllNotificationsRead(String userId);
+
+  Future<SupportRequest> submitSupportRequest({
+    required String userId,
+    required String type,
+    required String subject,
+    required String message,
+  });
+  Future<List<SupportRequest>> getSupportRequests(String userId);
 
   Future<PaymentOrder> createPaymentOrder({
     required String userId,
@@ -325,6 +334,7 @@ class LocalAuthBackend implements AuthBackend {
   final Map<String, _PaymentRecord> _paymentsByOrderId = {};
   final Set<String> _processedPaymentIds = {};
   final Map<String, List<AppNotification>> _notificationsByUserId = {};
+  final Map<String, List<SupportRequest>> _supportRequestsByUserId = {};
   late final String _paymentSecret = _generateSalt();
 
   static final Map<String, _Coupon> _coupons = {
@@ -591,6 +601,54 @@ class LocalAuthBackend implements AuthBackend {
     final list = _notificationsByUserId[userId] ?? const <AppNotification>[];
     _notificationsByUserId[userId] = [for (final n in list) n.copyWith(isRead: true)];
     await _persistState();
+  }
+
+  @override
+  Future<SupportRequest> submitSupportRequest({
+    required String userId,
+    required String type,
+    required String subject,
+    required String message,
+  }) async {
+    final stored = _requireUser(userId);
+    const allowed = {'Complaint', 'Question', 'Feedback'};
+    final cleanType = allowed.contains(type) ? type : 'Question';
+    final cleanSubject = subject.trim();
+    final cleanMessage = message.trim();
+    if (cleanSubject.length < 3 || cleanMessage.length < 10) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Please provide a subject and a bit more detail so we can help.',
+      );
+    }
+    final request = SupportRequest(
+      id: 'sup_${DateTime.now().microsecondsSinceEpoch}',
+      userId: userId,
+      type: cleanType,
+      subject: cleanSubject,
+      message: cleanMessage,
+      createdAt: DateTime.now(),
+      contactEmail: stored.account.email,
+      contactPhone: stored.account.phone,
+    );
+    final list = [...(_supportRequestsByUserId[userId] ?? const <SupportRequest>[])];
+    list.insert(0, request);
+    _supportRequestsByUserId[userId] = list;
+    await _notify(
+      userId: userId,
+      title: 'Support request received',
+      message: 'We received your $cleanType: "$cleanSubject". Our team will get back to you soon.',
+      type: 'confirmation',
+    );
+    await _persistState();
+    return request;
+  }
+
+  @override
+  Future<List<SupportRequest>> getSupportRequests(String userId) async {
+    await Future<void>.value();
+    _requireUser(userId);
+    return List<SupportRequest>.unmodifiable(_supportRequestsByUserId[userId] ?? const <SupportRequest>[]);
   }
 
   @override
@@ -1087,6 +1145,16 @@ class LocalAuthBackend implements AuthBackend {
           ].whereType<AppNotification>().toList();
         });
       }
+      final supportRaw = decoded['supportRequests'];
+      if (supportRaw is Map<String, dynamic>) {
+        supportRaw.forEach((userId, items) {
+          if (items is! List) return;
+          _supportRequestsByUserId[userId] = [
+            for (final r in items)
+              if (r is Map<String, dynamic>) SupportRequest.fromJson(r),
+          ].whereType<SupportRequest>().toList();
+        });
+      }
       _counter = _usersById.length;
     } catch (_) {
       // Ignore corrupted local state and start fresh.
@@ -1100,6 +1168,9 @@ class LocalAuthBackend implements AuthBackend {
       'users': _usersById.values.map((u) => u.toJson()).toList(),
       'notifications': _notificationsByUserId.map(
         (userId, items) => MapEntry(userId, items.map((n) => n.toJson()).toList()),
+      ),
+      'supportRequests': _supportRequestsByUserId.map(
+        (userId, items) => MapEntry(userId, items.map((r) => r.toJson()).toList()),
       ),
     };
     await store.saveAuthState(jsonEncode(payload));
