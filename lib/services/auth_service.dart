@@ -49,6 +49,12 @@ abstract class AuthBackend {
     required WashBooking booking,
   });
 
+  Future<CustomerAccount> updateBookingStatus({
+    required String userId,
+    required String confirmationCode,
+    required String status,
+  });
+
   Future<List<BookingSlotAvailability>> getAvailability({
     required DateTime date,
     required List<String> slots,
@@ -630,6 +636,35 @@ class LocalAuthBackend implements AuthBackend {
   }
 
   @override
+  Future<CustomerAccount> updateBookingStatus({
+    required String userId,
+    required String confirmationCode,
+    required String status,
+  }) async {
+    final stored = _requireUser(userId);
+    const allowed = {'Pending', 'Confirmed', 'Assigned', 'In Progress', 'Completed'};
+    if (!allowed.contains(status)) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Invalid booking status.',
+      );
+    }
+    final exists = stored.account.bookings.any((b) => b.confirmationCode == confirmationCode);
+    if (!exists) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Booking not found.',
+      );
+    }
+    final bookings = [
+      for (final b in stored.account.bookings)
+        if (b.confirmationCode == confirmationCode) b.copyWith(status: status) else b,
+    ];
+    final updated = stored.account.copyWith(bookings: bookings);
+    return _saveAccount(userId, updated, stored);
+  }
+
+  @override
   Future<CustomerAccount> addVehicle({
     required String userId,
     required Vehicle vehicle,
@@ -976,6 +1011,7 @@ class _StoredUser {
                   'paymentStatus': b.paymentStatus,
                   'paymentMethod': b.paymentMethod,
                   'paymentId': b.paymentId,
+                  'status': b.status,
                   'service': b.service.toJson(),
                 },
               )
@@ -1017,6 +1053,7 @@ class _StoredUser {
             paymentStatus: b['paymentStatus'] as String? ?? 'Pending',
             paymentMethod: b['paymentMethod'] as String?,
             paymentId: b['paymentId'] as String?,
+            status: b['status'] as String? ?? 'Confirmed',
             service: CarWashService.fromJson(serviceJson),
           ),
         );

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
+import 'package:shineon_car_wash/screens/booking_tracking_screen.dart';
+import 'package:shineon_car_wash/services/app_session.dart';
 import 'package:shineon_car_wash/utils/app_theme.dart';
 import 'package:shineon_car_wash/widgets/app_components.dart';
 
@@ -7,11 +9,13 @@ class BookingsScreen extends StatelessWidget {
   const BookingsScreen({
     required this.bookings,
     required this.onBookNow,
+    this.session,
     super.key,
   });
 
   final List<WashBooking> bookings;
   final VoidCallback onBookNow;
+  final AppSession? session;
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +42,20 @@ class BookingsScreen extends StatelessWidget {
                       itemCount: bookings.length,
                       separatorBuilder: (_, _) =>
                           const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (context, index) =>
-                          _BookingCard(booking: bookings[index]),
+                      itemBuilder: (context, index) => _BookingCard(
+                        booking: bookings[index],
+                        onTap: () {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BookingTrackingScreen(
+                                session: session,
+                                confirmationCode: bookings[index].confirmationCode,
+                                initialBooking: bookings[index],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],
@@ -93,9 +109,10 @@ class _EmptyBookings extends StatelessWidget {
 }
 
 class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.booking});
+  const _BookingCard({required this.booking, this.onTap});
 
   final WashBooking booking;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +132,7 @@ class _BookingCard extends StatelessWidget {
       'Dec',
     ];
     return AppCard(
+      onTap: onTap,
       child: Row(
         children: [
           Container(
@@ -165,10 +183,18 @@ class _BookingCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Status: ${booking.status}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
               ],
             ),
           ),
-          const Icon(Icons.check_circle_rounded, color: AppColors.success),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.silver),
         ],
       ),
     );

@@ -16,6 +16,7 @@ class WashBooking {
     this.paymentStatus = 'Pending',
     this.paymentMethod,
     this.paymentId,
+    this.status = 'Pending',
   });
 
   final String confirmationCode;
@@ -32,4 +33,25 @@ class WashBooking {
   final String paymentStatus;
   final String? paymentMethod;
   final String? paymentId;
+  final String status;
+
+  WashBooking copyWith({String? status}) {
+    return WashBooking(
+      confirmationCode: confirmationCode,
+      service: service,
+      date: date,
+      timeSlot: timeSlot,
+      vehicle: vehicle,
+      address: address,
+      packagePrice: packagePrice,
+      additionalCharges: additionalCharges,
+      discount: discount,
+      totalAmount: totalAmount,
+      couponCode: couponCode,
+      paymentStatus: paymentStatus,
+      paymentMethod: paymentMethod,
+      paymentId: paymentId,
+      status: status ?? this.status,
+    );
+  }
 }

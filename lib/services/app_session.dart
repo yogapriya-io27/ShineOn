@@ -138,6 +138,29 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshCurrentUser() async {
+    final user = _currentUser;
+    if (user == null) return;
+    final fresh = await _authBackend.getAccountById(user.id);
+    if (fresh != null) {
+      _currentUser = fresh;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateBookingStatus({
+    required String confirmationCode,
+    required String status,
+  }) async {
+    final user = _requireCurrentUser('view booking updates');
+    _currentUser = await _authBackend.updateBookingStatus(
+      userId: user.id,
+      confirmationCode: confirmationCode,
+      status: status,
+    );
+    notifyListeners();
+  }
+
   Future<List<BookingSlotAvailability>> getAvailability({
     required DateTime date,
     required List<String> slots,

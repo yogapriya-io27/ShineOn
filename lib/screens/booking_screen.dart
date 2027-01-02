@@ -641,6 +641,7 @@ class _BookingScreenState extends State<BookingScreen> {
         paymentStatus: paid?.status == PaymentStatus.success ? 'Paid (Verified)' : 'Pay at service',
         paymentMethod: paid == null ? null : _paymentMethodLabel(paid),
         paymentId: paid?.orderId,
+        status: 'Confirmed',
       );
 
       if (widget.session?.isAuthenticated == true) {

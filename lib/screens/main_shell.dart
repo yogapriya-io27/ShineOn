@@ -97,7 +97,11 @@ class _MainShellState extends State<MainShell> {
         onRetry: _loadServices,
         onBook: (service) => _openBooking(service: service),
       ),
-      BookingsScreen(bookings: _bookings, onBookNow: () => _openBooking()),
+      BookingsScreen(
+        bookings: _bookings,
+        onBookNow: () => _openBooking(),
+        session: widget.session,
+      ),
       ProfileScreen(session: widget.session),
     ];
 
