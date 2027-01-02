@@ -1,6 +1,8 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
+import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
@@ -140,6 +142,13 @@ class AppSession extends ChangeNotifier {
     required List<String> slots,
   }) {
     return _authBackend.getAvailability(date: date, slots: slots);
+  }
+
+  Future<PricingBreakdown> quotePrice({
+    required CarWashService service,
+    String? couponCode,
+  }) {
+    return _authBackend.quotePrice(service: service, couponCode: couponCode);
   }
 
   Future<void> addVehicle(Vehicle vehicle) async {

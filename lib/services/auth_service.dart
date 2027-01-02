@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
+import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
@@ -50,6 +51,11 @@ abstract class AuthBackend {
   Future<List<BookingSlotAvailability>> getAvailability({
     required DateTime date,
     required List<String> slots,
+  });
+
+  Future<PricingBreakdown> quotePrice({
+    required CarWashService service,
+    String? couponCode,
   });
 
   /// Restores a previously authenticated user by id (for "remember me" sessions).
@@ -272,6 +278,74 @@ class LocalAuthBackend implements AuthBackend {
   }
 
   static const int _slotCapacity = 2;
+  static const int _doorstepServiceFee = 3;
+
+  static final Map<String, _Coupon> _coupons = {
+    'SHINE10': _Coupon(
+      code: 'SHINE10',
+      description: '10% off your wash',
+      percentOff: 10,
+      expiresAt: DateTime(2027, 6, 30, 23, 59, 59),
+    ),
+    'FIRSTWASH': _Coupon(
+      code: 'FIRSTWASH',
+      description: '\$5 off your first wash',
+      flatOff: 5,
+      expiresAt: DateTime(2027, 12, 31, 23, 59, 59),
+    ),
+    'EXPIRED20': _Coupon(
+      code: 'EXPIRED20',
+      description: '20% off (expired)',
+      percentOff: 20,
+      expiresAt: DateTime(2026, 1, 1, 0, 0, 0),
+    ),
+  };
+
+  @override
+  Future<PricingBreakdown> quotePrice({
+    required CarWashService service,
+    String? couponCode,
+  }) async {
+    await Future<void>.value();
+    final packagePrice = service.price;
+    final additionalCharges = _doorstepServiceFee;
+    final normalizedCode = couponCode?.trim().toUpperCase();
+    var discount = 0;
+    String? description;
+    String? appliedCode;
+
+    if (normalizedCode != null && normalizedCode.isNotEmpty) {
+      final coupon = _coupons[normalizedCode];
+      if (coupon == null) {
+        throw const AuthException(
+          AuthErrorCode.invalidInput,
+          'Invalid coupon code. Please check and try again.',
+        );
+      }
+      if (DateTime.now().isAfter(coupon.expiresAt)) {
+        throw const AuthException(
+          AuthErrorCode.invalidInput,
+          'This coupon has expired.',
+        );
+      }
+      discount = coupon.discountFor(packagePrice);
+      if (discount > packagePrice + additionalCharges) {
+        discount = packagePrice + additionalCharges;
+      }
+      description = coupon.description;
+      appliedCode = coupon.code;
+    }
+
+    final total = packagePrice + additionalCharges - discount;
+    return PricingBreakdown(
+      packagePrice: packagePrice,
+      additionalCharges: additionalCharges,
+      discount: discount,
+      total: total < 0 ? 0 : total,
+      couponCode: appliedCode,
+      couponDescription: description,
+    );
+  }
 
   @override
   Future<List<BookingSlotAvailability>> getAvailability({
@@ -344,6 +418,21 @@ class LocalAuthBackend implements AuthBackend {
       throw const AuthException(
         AuthErrorCode.invalidInput,
         'This time slot is fully booked. Please choose another available slot.',
+      );
+    }
+
+    // Verify final pricing on backend to prevent incorrect payment amounts.
+    final expected = await quotePrice(
+      service: booking.service,
+      couponCode: booking.couponCode,
+    );
+    if (booking.packagePrice != expected.packagePrice ||
+        booking.additionalCharges != expected.additionalCharges ||
+        booking.discount != expected.discount ||
+        booking.totalAmount != expected.total) {
+      throw const AuthException(
+        AuthErrorCode.invalidInput,
+        'Booking price could not be verified. Please review the pricing and try again.',
       );
     }
 
@@ -616,6 +705,30 @@ class LocalAuthBackend implements AuthBackend {
   }
 }
 
+class _Coupon {
+  const _Coupon({
+    required this.code,
+    required this.description,
+    required this.expiresAt,
+    this.percentOff,
+    this.flatOff,
+  });
+
+  final String code;
+  final String description;
+  final DateTime expiresAt;
+  final int? percentOff;
+  final int? flatOff;
+
+  int discountFor(int packagePrice) {
+    if (flatOff != null) return flatOff!;
+    if (percentOff != null) {
+      return ((packagePrice * percentOff!) / 100).round();
+    }
+    return 0;
+  }
+}
+
 class _StoredUser {
   const _StoredUser({
     required this.account,
@@ -644,6 +757,11 @@ class _StoredUser {
                   'timeSlot': b.timeSlot,
                   'vehicle': b.vehicle,
                   'address': b.address,
+                  'packagePrice': b.packagePrice,
+                  'additionalCharges': b.additionalCharges,
+                  'discount': b.discount,
+                  'totalAmount': b.totalAmount,
+                  'couponCode': b.couponCode,
                   'service': b.service.toJson(),
                 },
               )
@@ -677,6 +795,11 @@ class _StoredUser {
             timeSlot: b['timeSlot'] as String? ?? '',
             vehicle: b['vehicle'] as String? ?? '',
             address: b['address'] as String? ?? '',
+            packagePrice: (b['packagePrice'] as num?)?.toInt() ?? 0,
+            additionalCharges: (b['additionalCharges'] as num?)?.toInt() ?? 0,
+            discount: (b['discount'] as num?)?.toInt() ?? 0,
+            totalAmount: (b['totalAmount'] as num?)?.toInt() ?? 0,
+            couponCode: b['couponCode'] as String?,
             service: CarWashService.fromJson(serviceJson),
           ),
         );

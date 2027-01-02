@@ -83,9 +83,14 @@ class BookingConfirmationScreen extends StatelessWidget {
                           _DetailRow(label: 'Vehicle', value: booking.vehicle),
                           if (booking.address.isNotEmpty)
                             _DetailRow(label: 'Address', value: booking.address),
+                          if (booking.discount > 0)
+                            _DetailRow(
+                              label: 'Discount',
+                              value: '-\$${booking.discount}',
+                            ),
                           _DetailRow(
-                            label: 'Total',
-                            value: '\$${booking.service.price}',
+                            label: 'Total paid',
+                            value: '\$${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price}',
                             isLast: true,
                           ),
                         ],

@@ -1,6 +1,7 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
+import 'package:shineon_car_wash/models/pricing_breakdown.dart';
 import 'package:shineon_car_wash/models/service_address.dart';
 import 'package:shineon_car_wash/models/vehicle.dart';
 import 'package:shineon_car_wash/models/wash_booking.dart';
@@ -50,9 +51,14 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _selectedVehicleId;
   String? _selectedAddressId;
   final _manualAddressController = TextEditingController();
+  final _couponController = TextEditingController();
   bool _isLoadingServices = true;
   bool _isLoadingAvailability = true;
   bool _isSubmitting = false;
+  bool _isQuotingPrice = false;
+  String? _couponError;
+  String? _appliedCouponCode;
+  PricingBreakdown? _pricing;
   List<BookingSlotAvailability> _availability = const [];
 
   @override
@@ -72,6 +78,7 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   void dispose() {
     _manualAddressController.dispose();
+    _couponController.dispose();
     super.dispose();
   }
 
@@ -90,6 +97,7 @@ class _BookingScreenState extends State<BookingScreen> {
         }
         _isLoadingServices = false;
       });
+      await _refreshQuote();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -97,6 +105,86 @@ class _BookingScreenState extends State<BookingScreen> {
         _isLoadingServices = false;
       });
     }
+  }
+
+  Future<void> _refreshQuote({String? couponCode}) async {
+    final service = _selectedService;
+    if (service == null) return;
+    setState(() {
+      _isQuotingPrice = true;
+      _couponError = null;
+    });
+    try {
+      final rawCode = couponCode ?? _appliedCouponCode;
+      final normalized = rawCode?.trim();
+      final quote = await _quotePrice(
+        service: service,
+        couponCode: (normalized == null || normalized.isEmpty) ? null : normalized,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pricing = quote;
+        _appliedCouponCode = quote.couponCode;
+        _couponError = null;
+        _isQuotingPrice = false;
+      });
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _couponError = e.message;
+        _isQuotingPrice = false;
+        _appliedCouponCode = couponCode == null ? _appliedCouponCode : null;
+      });
+      // Keep a valid base quote without coupon if coupon failed.
+      if (couponCode != null) {
+        try {
+          final base = await _quotePrice(service: service);
+          if (!mounted) return;
+          setState(() => _pricing = base);
+        } catch (_) {}
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isQuotingPrice = false);
+    }
+  }
+
+  Future<PricingBreakdown> _quotePrice({required CarWashService service, String? couponCode}) {
+    final session = widget.session;
+    if (session != null) {
+      return session.quotePrice(service: service, couponCode: couponCode);
+    }
+    // Guest fallback: local transparent calculation (same rules).
+    final packagePrice = service.price;
+    const additionalCharges = 3;
+    var discount = 0;
+    final normalized = couponCode?.trim().toUpperCase();
+    String? description;
+    String? applied;
+    if (normalized != null && normalized.isNotEmpty) {
+      if (normalized == 'SHINE10') {
+        discount = ((packagePrice * 10) / 100).round();
+        description = '10% off your wash';
+        applied = normalized;
+      } else if (normalized == 'FIRSTWASH') {
+        discount = 5;
+        description = '\$5 off your first wash';
+        applied = normalized;
+      } else if (normalized == 'EXPIRED20') {
+        throw const AuthException(AuthErrorCode.invalidInput, 'This coupon has expired.');
+      } else {
+        throw const AuthException(AuthErrorCode.invalidInput, 'Invalid coupon code. Please check and try again.');
+      }
+    }
+    final total = packagePrice + additionalCharges - discount;
+    return Future.value(PricingBreakdown(
+      packagePrice: packagePrice,
+      additionalCharges: additionalCharges,
+      discount: discount > packagePrice + additionalCharges ? packagePrice + additionalCharges : discount,
+      total: total < 0 ? 0 : total,
+      couponCode: applied,
+      couponDescription: description,
+    ));
   }
 
   Future<void> _loadAvailability() async {
@@ -221,7 +309,10 @@ class _BookingScreenState extends State<BookingScreen> {
                     ServiceCard(
                       service: service,
                       selected: service.id == _selectedService?.id,
-                      onTap: () => setState(() => _selectedService = service),
+                      onTap: () {
+                        setState(() => _selectedService = service);
+                        _refreshQuote();
+                      },
                     ),
                 ],
               ),
@@ -356,6 +447,84 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
               ),
             const SizedBox(height: AppSpacing.xl),
+            _StepLabel(number: '6', title: 'Pricing & coupon'),
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Apply coupon', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _couponController,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(
+                            hintText: 'Enter coupon code',
+                            prefixIcon: Icon(Icons.local_offer_outlined),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      AppButton(
+                        label: 'Apply',
+                        expanded: false,
+                        onPressed: _isQuotingPrice
+                            ? null
+                            : () => _refreshQuote(
+                                  couponCode: _couponController.text.trim(),
+                                ),
+                      ),
+                    ],
+                  ),
+                  if (_couponError != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _couponError!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ],
+                  if (_appliedCouponCode != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 18),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'Coupon $_appliedCouponCode applied (${_pricing?.couponDescription ?? ''})',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            _couponController.clear();
+                            setState(() {
+                              _appliedCouponCode = null;
+                              _couponError = null;
+                            });
+                            _refreshQuote(couponCode: '');
+                          },
+                          child: const Text('Remove'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (_pricing != null)
+              _PricingSummaryCard(pricing: _pricing!, isLoading: _isQuotingPrice),
+            const SizedBox(height: AppSpacing.xl),
             if (_selectedService != null)
               _BookingSummary(
                 service: _selectedService!,
@@ -363,6 +532,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 time: _selectedTime ?? 'Select a time slot',
                 vehicle: _resolveVehicleLabel(savedVehicles),
                 address: _resolveAddressLabel(savedAddresses),
+                total: _pricing?.total,
               ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
@@ -417,6 +587,14 @@ class _BookingScreenState extends State<BookingScreen> {
       return;
     }
 
+    final PricingBreakdown pricing;
+    try {
+      pricing = _pricing ?? await _quotePrice(service: service, couponCode: _appliedCouponCode);
+    } on AuthException catch (e) {
+      _showValidationError(e.message);
+      return;
+    }
+
     final booking = WashBooking(
       confirmationCode: 'SO${DateTime.now().millisecondsSinceEpoch % 1000000}',
       service: service,
@@ -424,6 +602,11 @@ class _BookingScreenState extends State<BookingScreen> {
       timeSlot: selectedTime,
       vehicle: _resolveVehicleLabel(savedVehicles),
       address: _resolveAddressLabel(savedAddresses),
+      packagePrice: pricing.packagePrice,
+      additionalCharges: pricing.additionalCharges,
+      discount: pricing.discount,
+      totalAmount: pricing.total,
+      couponCode: pricing.couponCode,
     );
 
     setState(() => _isSubmitting = true);
@@ -551,12 +734,13 @@ class _DateOption extends StatelessWidget {
 }
 
 class _BookingSummary extends StatelessWidget {
-  const _BookingSummary({required this.service, required this.date, required this.time, required this.vehicle, required this.address});
+  const _BookingSummary({required this.service, required this.date, required this.time, required this.vehicle, required this.address, this.total});
   final CarWashService service;
   final DateTime date;
   final String time;
   final String vehicle;
   final String address;
+  final int? total;
   @override
   Widget build(BuildContext context) {
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -572,7 +756,54 @@ class _BookingSummary extends StatelessWidget {
           _SummaryRow(label: 'Time', value: time),
           _SummaryRow(label: 'Vehicle', value: vehicle),
           _SummaryRow(label: 'Address', value: address),
-          _SummaryRow(label: 'Total', value: '\$${service.price}', bold: true),
+          _SummaryRow(label: 'Total', value: '\$${total ?? service.price}', bold: true),
+        ],
+      ),
+    );
+  }
+}
+
+class _PricingSummaryCard extends StatelessWidget {
+  const _PricingSummaryCard({required this.pricing, required this.isLoading});
+  final PricingBreakdown pricing;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Pricing summary', style: Theme.of(context).textTheme.titleMedium)),
+              if (isLoading)
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _SummaryRow(label: 'Package', value: '\$${pricing.packagePrice}'),
+          _SummaryRow(label: 'Service fee', value: '\$${pricing.additionalCharges}'),
+          _SummaryRow(
+            label: 'Discount',
+            value: pricing.discount > 0 ? '-\$${pricing.discount}' : '\$0',
+          ),
+          const Divider(height: AppSpacing.lg),
+          _SummaryRow(label: 'Final payable', value: '\$${pricing.total}', bold: true),
+          if (pricing.couponCode != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Coupon ${pricing.couponCode} applied. Final amount is verified on booking.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.success),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                'Final amount is verified on booking.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
         ],
       ),
     );
