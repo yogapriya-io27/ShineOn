@@ -2,6 +2,7 @@
 import 'package:shineon_car_wash/models/customer_account.dart';
 import 'package:shineon_car_wash/screens/addresses_screen.dart';
 import 'package:shineon_car_wash/screens/login_screen.dart';
+import 'package:shineon_car_wash/screens/notifications_screen.dart';
 import 'package:shineon_car_wash/screens/register_screen.dart';
 import 'package:shineon_car_wash/screens/vehicles_screen.dart';
 import 'package:shineon_car_wash/services/app_session.dart';
@@ -249,6 +250,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: AppSpacing.lg),
           ],
           _SectionTitle('Account settings'),
+          _ProfileOption(
+            icon: Icons.notifications_none_rounded,
+            title: 'Notifications',
+            subtitle: 'Booking updates, payments and service alerts',
+            onTap: () {
+              if (session == null) return;
+              if (user == null) { _showSignInNeeded('view notifications'); return; }
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => NotificationsScreen(session: session!)),
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
           _ProfileOption(
             icon: Icons.directions_car_outlined,
             title: 'My vehicles',

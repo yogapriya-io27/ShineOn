@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/foundation.dart';
+import 'package:shineon_car_wash/models/app_notification.dart';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
@@ -181,6 +182,30 @@ class AppSession extends ChangeNotifier {
       status: status,
     );
     notifyListeners();
+  }
+
+  Future<List<AppNotification>> getNotifications() async {
+    final user = _requireCurrentUser('view notifications');
+    return _authBackend.getNotifications(user.id);
+  }
+
+  Future<void> markNotificationRead(String notificationId) async {
+    final user = _requireCurrentUser('view notifications');
+    await _authBackend.markNotificationRead(userId: user.id, notificationId: notificationId);
+    notifyListeners();
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    final user = _requireCurrentUser('view notifications');
+    await _authBackend.markAllNotificationsRead(user.id);
+    notifyListeners();
+  }
+
+  Future<int> unreadNotificationCount() async {
+    final user = _currentUser;
+    if (user == null) return 0;
+    final items = await _authBackend.getNotifications(user.id);
+    return items.where((n) => !n.isRead).length;
   }
 
   Future<List<BookingSlotAvailability>> getAvailability({

@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
 import 'dart:math';
 
+import 'package:shineon_car_wash/models/app_notification.dart';
 import 'package:shineon_car_wash/models/booking_slot_availability.dart';
 import 'package:shineon_car_wash/models/car_wash_service.dart';
 import 'package:shineon_car_wash/models/customer_account.dart';
@@ -64,6 +65,10 @@ abstract class AuthBackend {
     required CarWashService service,
     String? couponCode,
   });
+
+  Future<List<AppNotification>> getNotifications(String userId);
+  Future<void> markNotificationRead({required String userId, required String notificationId});
+  Future<void> markAllNotificationsRead(String userId);
 
   Future<PaymentOrder> createPaymentOrder({
     required String userId,
@@ -319,6 +324,7 @@ class LocalAuthBackend implements AuthBackend {
 
   final Map<String, _PaymentRecord> _paymentsByOrderId = {};
   final Set<String> _processedPaymentIds = {};
+  final Map<String, List<AppNotification>> _notificationsByUserId = {};
   late final String _paymentSecret = _generateSalt();
 
   static final Map<String, _Coupon> _coupons = {
@@ -538,6 +544,55 @@ class LocalAuthBackend implements AuthBackend {
     );
   }
 
+  Future<void> _notify({
+    required String userId,
+    required String title,
+    required String message,
+    required String type,
+    String? bookingId,
+  }) async {
+    final list = [...(_notificationsByUserId[userId] ?? const <AppNotification>[])];
+    list.insert(
+      0,
+      AppNotification(
+        id: 'ntf_${DateTime.now().microsecondsSinceEpoch}_${list.length + 1}',
+        userId: userId,
+        title: title,
+        message: message,
+        type: type,
+        createdAt: DateTime.now(),
+        bookingId: bookingId,
+      ),
+    );
+    _notificationsByUserId[userId] = list;
+  }
+
+  @override
+  Future<List<AppNotification>> getNotifications(String userId) async {
+    await Future<void>.value();
+    _requireUser(userId);
+    final list = _notificationsByUserId[userId] ?? const <AppNotification>[];
+    return List<AppNotification>.unmodifiable(list);
+  }
+
+  @override
+  Future<void> markNotificationRead({required String userId, required String notificationId}) async {
+    _requireUser(userId);
+    final list = _notificationsByUserId[userId] ?? const <AppNotification>[];
+    _notificationsByUserId[userId] = [
+      for (final n in list) n.id == notificationId ? n.copyWith(isRead: true) : n,
+    ];
+    await _persistState();
+  }
+
+  @override
+  Future<void> markAllNotificationsRead(String userId) async {
+    _requireUser(userId);
+    final list = _notificationsByUserId[userId] ?? const <AppNotification>[];
+    _notificationsByUserId[userId] = [for (final n in list) n.copyWith(isRead: true)];
+    await _persistState();
+  }
+
   @override
   Future<List<BookingSlotAvailability>> getAvailability({
     required DateTime date,
@@ -704,6 +759,22 @@ class LocalAuthBackend implements AuthBackend {
       salt: stored.salt,
       passwordHash: stored.passwordHash,
     );
+    await _notify(
+      userId: userId,
+      title: 'Booking confirmed',
+      message: 'Your ${booking.service.name} booking (${booking.confirmationCode}) is confirmed for ${booking.timeSlot}.',
+      type: 'confirmation',
+      bookingId: booking.confirmationCode,
+    );
+    if (booking.paymentStatus.toLowerCase().contains('paid')) {
+      await _notify(
+        userId: userId,
+        title: 'Payment received',
+        message: 'Payment of ₹${booking.totalAmount > 0 ? booking.totalAmount : booking.service.price} was verified for ${booking.confirmationCode}.',
+        type: 'payment',
+        bookingId: booking.confirmationCode,
+      );
+    }
     await _persistState();
     return updatedAccount;
   }
@@ -734,7 +805,35 @@ class LocalAuthBackend implements AuthBackend {
         if (b.confirmationCode == confirmationCode) b.copyWith(status: status) else b,
     ];
     final updated = stored.account.copyWith(bookings: bookings);
-    return _saveAccount(userId, updated, stored);
+    final saved = await _saveAccount(userId, updated, stored);
+
+    if (status == 'Cancelled') {
+      await _notify(
+        userId: userId,
+        title: 'Booking cancelled',
+        message: 'Booking $confirmationCode was cancelled.',
+        type: 'cancellation',
+        bookingId: confirmationCode,
+      );
+    } else if (status == 'Completed') {
+      await _notify(
+        userId: userId,
+        title: 'Service completed',
+        message: 'Your ShineOn service for booking $confirmationCode is completed.',
+        type: 'completion',
+        bookingId: confirmationCode,
+      );
+    } else {
+      await _notify(
+        userId: userId,
+        title: 'Booking update',
+        message: 'Booking $confirmationCode status is now $status.',
+        type: 'confirmation',
+        bookingId: confirmationCode,
+      );
+    }
+    await _persistState();
+    return saved;
   }
 
   @override
@@ -978,6 +1077,16 @@ class LocalAuthBackend implements AuthBackend {
         _idByEmail[normalizeEmail(stored.account.email)] = stored.account.id;
         _idByPhone[normalizePhone(stored.account.phone)] = stored.account.id;
       }
+      final notificationsRaw = decoded['notifications'];
+      if (notificationsRaw is Map<String, dynamic>) {
+        notificationsRaw.forEach((userId, items) {
+          if (items is! List) return;
+          _notificationsByUserId[userId] = [
+            for (final n in items)
+              if (n is Map<String, dynamic>) AppNotification.fromJson(n),
+          ].whereType<AppNotification>().toList();
+        });
+      }
       _counter = _usersById.length;
     } catch (_) {
       // Ignore corrupted local state and start fresh.
@@ -989,6 +1098,9 @@ class LocalAuthBackend implements AuthBackend {
     if (store == null) return;
     final payload = <String, dynamic>{
       'users': _usersById.values.map((u) => u.toJson()).toList(),
+      'notifications': _notificationsByUserId.map(
+        (userId, items) => MapEntry(userId, items.map((n) => n.toJson()).toList()),
+      ),
     };
     await store.saveAuthState(jsonEncode(payload));
   }
